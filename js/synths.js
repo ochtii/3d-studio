@@ -7,6 +7,7 @@
 (() => {
 'use strict';
 const S = window.Studio;
+S.noteName = n => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H'][n % 12] + (Math.floor(n / 12) - 1);
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const expo = (v, a, b) => a * Math.pow(b / a, v);
 const tm = v => 0.003 * Math.pow(3000, v);                 // 3 ms .. 9 s
@@ -122,6 +123,22 @@ class Synth extends S.Machine {
     this.voices = new Map(); this.order = [];
     this.stack = [];                                   // mono: held notes, last one sounds
     this.ui = {};
+    this.kbBase = this.baseOk(saved?.kbBase) ? saved.kbBase : this.defBase();   // lowest note on the computer keyboard (the A key)
+  }
+  defBase() { return this.def.mono ? 48 : 60; }
+  baseOk(n) { const [lo, hi] = this.def.keys; return Number.isInteger(n) && n >= lo && n <= hi - 12; }
+  // move the computer-keyboard range by octaves; returns false at the ends of the keyboard
+  setBase(n, quiet) {
+    if (!this.baseOk(n)) return false;
+    this.kbBase = n; this.drawBase();
+    if (!quiet) { S.onSynthBase?.(this); S.saveSoon(); }
+    return true;
+  }
+  drawBase() {
+    const [lo, hi] = this.def.keys, b = this.kbBase;
+    if (this.octLbl) this.octLbl.textContent = S.noteName(b);
+    this.octBtns?.forEach(x => (x.disabled = !this.baseOk(b + 12 * +x.dataset.o)));
+    for (let n = lo; n <= hi; n++) this.kbd?.key(n)?.classList.toggle('map', n >= b && n <= b + 17);
   }
   get ctx() { return S.ensureAudio(); }
   noteOn(n, vel = 0.85) {
@@ -187,11 +204,17 @@ class Synth extends S.Machine {
     const [lo, hi] = this.def.keys;
     this.kbd = S.keyboard({ lo, hi, onDown: (n, v) => this.noteOn(n, v), onUp: n => this.noteOff(n) });
     el.querySelector('[data-kbd]').replaceWith(this.kbd);
+    // octave switch for the computer keyboard, left of the keys above the wheels
+    const side = S.h(`<div class="kbside"><div class="oct" title="Oktave der Computertastatur"><b>OCTAVE</b><div><button data-o="-1" aria-label="${this.def.name} Oktave runter">◀</button><span></span><button data-o="1" aria-label="${this.def.name} Oktave hoch">▶</button></div></div></div>`);
+    const wh = el.querySelector('.pbwheels'); wh.replaceWith(side); side.appendChild(wh);
+    this.octLbl = side.querySelector('span'); this.octBtns = [...side.querySelectorAll('button')];
+    this.octBtns.forEach(b => (b.onclick = () => this.setBase(this.kbBase + 12 * +b.dataset.o)));
+    this.drawBase();
     this.def.onRender?.(this);
     return el;
   }
-  serialize() { return { ...this.base(), preset: this.preset, p: this.p }; }
-  reset() { this.allOff(); this.volume = 0.75; this.applyVol(); this.load(0); }
+  serialize() { return { ...this.base(), preset: this.preset, p: this.p, kbBase: this.kbBase }; }
+  reset() { this.allOff(); this.volume = 0.75; this.applyVol(); this.load(0); this.setBase(this.defBase(), true); S.onSynthBase?.(this, true); }
   // the voice graph lands here, then the stereo bus (chorus etc.) to the console channel
   bus() {
     if (!this._bus) { this._bus = gain(this.ctx, 1); (this.def.fx ? this.def.fx(this, this._bus) : this._bus).connect(this.out); }

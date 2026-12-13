@@ -1450,12 +1450,10 @@ function labelKeys(sy) {
   sy.kbd?.label(map);
 }
 const synthFocus = () => (S.synths.includes(view.focus) ? view.focus : null);
-const noteName = n => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H'][n % 12] + (Math.floor(n / 12) - 1);
+// the octave switch on the panel and Y/X both end up here
+S.onSynthBase = (sy, quiet) => { labelKeys(sy); if (!quiet) toast(`${sy.def.name}: Computertastatur ab ${S.noteName(sy.kbBase)} (${keyName('KeyA')} = ${S.noteName(sy.kbBase)})`); };
 function shiftOctave(sy, d) {
-  const [lo, hi] = sy.def.keys, nb = sy.kbBase + d;
-  if (nb < lo - 12 || nb > hi - 12) return;
-  sy.kbBase = nb; labelKeys(sy);
-  toast(`${sy.def.name}: Tasten ab ${noteName(nb)}`);
+  if (!sy.setBase(sy.kbBase + d)) toast(`${sy.def.name}: Ende der Klaviatur erreicht`);
 }
 function keyPress(sy, n, on) { const k = sy.kbd?.key(n); if (k) hands.press(k, on); }
 function releaseKeys() { for (const { sy, n } of kbHeld.values()) { sy.noteOff(n); keyPress(sy, n, false); } kbHeld.clear(); }
@@ -1722,7 +1720,7 @@ mountMixer();
 mountTape();
 S.setupSynths(saved?.synths);
 mountSynths();
-S.synths.forEach(sy => { sy.kbBase = sy.def.mono ? 48 : 60; labelKeys(sy); });
+S.synths.forEach(labelKeys);
 setupMachines(saved?.machines);
 { // restore the bong arrangement if it is a valid permutation
   const b = saved?.bongs, all = b && [b.desk, ...(b.shelf || [])];
