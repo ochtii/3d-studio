@@ -1127,6 +1127,27 @@ document.addEventListener('mousemove', e => {
   }
   setHover(pick(CENTER), CENTER);
 });
+// while the hand turns a knob or pushes a fader (desktop), show its value so you can see what you are setting
+const kval = document.createElement('div'); kval.id = 'kval'; kval.hidden = true; document.body.appendChild(kval);
+let kTarget = null;
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || !hands.enabled || !FINE.matches || !view.focus) return;
+  kTarget = e.target.closest?.('.knob, .fader') || null;
+}, true);
+const kEnd = () => { kTarget = null; kval.hidden = true; };
+document.addEventListener('pointerup', kEnd, true); document.addEventListener('pointercancel', kEnd, true);
+function stepKval() {
+  if (!kTarget) return;
+  if (!hands.enabled || !kTarget.isConnected) return kEnd();
+  const v = kTarget.getAttribute('aria-valuenow'), lab = kTarget.getAttribute('aria-label') || '';
+  const txt = `${lab ? `<span>${lab}</span>` : ''}<b>${v}%</b>`;
+  if (kval.innerHTML !== txt) kval.innerHTML = txt;
+  const r = kTarget.getBoundingClientRect();
+  kval.hidden = false;
+  const w = kval.offsetWidth, h = kval.offsetHeight;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, r.left - w - 14)), y = Math.max(8, r.top - h - 10);
+  kval.style.transform = `translate(${x}px,${y}px)`;
+}
 function act(o) {
   if (o?.userData.bong) { if (o.userData.bong === bongState.desk) smoke(); else swapBong(o.userData.bong); }
   else if (o?.userData.machine) focusOn(o.userData.machine);
@@ -1316,6 +1337,7 @@ function loop(now) {
   walkT += (keys.size || joyV ? dt : 0);
   handState.walk = walkT; handState.walking = keys.size || joyV ? 1 : 0;
   if (hands.update(now, dt, handState)) dirty = true;
+  stepKval();
   if (dirty) {
     cullPanels();
     let q0 = null;
