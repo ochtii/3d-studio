@@ -501,3 +501,19 @@ body:has(#focusbar:not([hidden])) .hint{display:none}
 }
 .ed-dlg .dlgb{position:sticky;bottom:-22px;margin:12px -22px -20px;padding:10px 22px 14px;background:#1d1916;border-top:1px solid #ffffff14;border-radius:0 0 14px 14px}
 @media(max-width:700px),(max-height:620px){.ed-dlg .dlgb{bottom:-8px;margin:10px -14px -14px;padding:8px 14px 10px}}
+
+/* shooter mode: crosshair, click-to-play hint, the hand is the cursor on panels */
+#xhair{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:6;display:none}
+#xhair::before,#xhair::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);border-radius:1px}
+#xhair::before{left:12px;top:2px;width:2px;height:22px}
+#xhair::after{top:12px;left:2px;height:2px;width:22px}
+body.fps #xhair{display:block}
+body.fps.aimhit #xhair::before,body.fps.aimhit #xhair::after{background:#ff8a3a}
+body.fps.aimhit #xhair{transform:scale(1.25);transition:transform .12s}
+body.fps .tip{transform:translate(calc(50vw + 22px),calc(50vh + 18px))!important}
+#xhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;display:none;text-align:center;
+  background:rgba(12,10,9,.72);color:#f3e9dc;border:1px solid rgba(255,138,58,.5);border-radius:12px;padding:12px 18px;font-weight:600;letter-spacing:.02em}
+#xhint small{display:block;margin-top:6px;font-weight:400;font-size:12px;opacity:.8}
+body.fpsidle:not(.modal) #xhint{display:block}
+body.fps,body.fps *{cursor:none!important}
+body.handcursor.focused .m3d,body.handcursor.focused .m3d *{cursor:none!important}

@@ -244,6 +244,10 @@ export function createHands({ scene, camera }) {
         need = true;
       } else if (reach) reach = null;
       if (!off && !gr && !st.anim) gr = pointerGoal(now, c, st);
+      if (!off && st.locked && !st.anim && !st.focus) {          // shooter mode: both hands in view, bobbing while you walk
+        if (!gr) gr = idleGoal(R, c, st, now);
+        gl = idleGoal(L, c, st, now);
+      }
     }
     let busy = drive(R, gr, c, dt) | drive(L, gl, c, dt);
     busy = busy || need;
@@ -251,7 +255,21 @@ export function createHands({ scene, camera }) {
     return !!busy;
   }
 
+  function idleGoal(h, c, st, now) {
+    const sd = h.left ? -1 : 1, w = st.walk || 0;
+    const bob = Math.sin(w * 9 + (h.left ? Math.PI : 0)) * 14 * Math.min(1, st.walking || 0), br = Math.sin(now * 0.0018 + sd) * 4;
+    const at = c.p.clone().addScaledVector(c.f, 540).addScaledVector(c.u, -285 + bob + br).addScaledVector(c.r, sd * 250);
+    const z = c.f.clone().addScaledVector(c.u, 0.3).addScaledVector(c.r, -sd * 0.35);
+    return { at, q: frameFrom(z, c.u.clone().addScaledVector(c.r, sd * 0.55)), pose: 'relaxed', ref: 'palm' };
+  }
+  const above = (n, h, x, y) => rayAt(x, y).intersectPlane(new THREE.Plane(n, plane.constant - h), V());   // the point h above the panel exactly under the screen point
   function pointerGoal(now, c, st) {
+    if (st.locked) {                       // the mouse is captured: aim through the crosshair
+      if (st.focus || !st.hover) return null;
+      const r = rayAt(innerWidth / 2, innerHeight / 2), at = r.origin.clone().addScaledVector(r.direction, 1050).addScaledVector(c.u, -90).addScaledVector(c.r, 30);
+      const z = r.direction.clone().addScaledVector(c.u, 0.25).addScaledVector(c.r, -0.12);
+      return { at, q: frameFrom(z, c.u.clone().addScaledVector(c.r, 0.35)), pose: 'point', ref: 'tip', scale: 0.85 };
+    }
     const touch = ptr.type === 'touch' || ptr.type === 'pen';
     const live = touch ? (ptr.down || now - ptr.up < 700) : ptr.in;
     if (!live) return null;
@@ -267,25 +285,25 @@ export function createHands({ scene, camera }) {
       const u = c.u.clone().addScaledVector(n, -c.u.dot(n)).normalize(), rp = V().crossVectors(u, n);
       const s = 0.9 / Math.sqrt(st.zoom || 1);
       if (ptr.knob && ptr.down) {
-        const r = ptr.knob.getBoundingClientRect(), hit = rayAt(r.left + r.width / 2, r.top + r.height / 2).intersectPlane(plane, V());
+        const r = ptr.knob.getBoundingClientRect(), hit = above(n, 20 * s, r.left + r.width / 2, r.top + r.height / 2);
         if (hit) {
           const a = (parseFloat(ptr.knob.style.getPropertyValue('--a')) || 0) - ptr.a0;
           const z = n.clone().multiplyScalar(-0.62).addScaledVector(u, 0.75).addScaledVector(rp, -0.12);
           const q = frameFrom(z, n.clone().addScaledVector(u, 0.4)).premultiply(new THREE.Quaternion().setFromAxisAngle(n, -a * Math.PI / 180));
-          return { at: hit.addScaledVector(n, 20 * s), q, pose: 'pinch', ref: 'pinch', scale: s, fast: true };
+          return { at: hit, q, pose: 'pinch', ref: 'pinch', scale: s, fast: true };
         }
       }
-      const hit = rayAt(ptr.x, ptr.y).intersectPlane(plane, V());
+      const lift = (ptr.fader && ptr.down ? 26 : ptr.down ? 17 : 46) * s, hit = above(n, lift, ptr.x, ptr.y);
       if (!hit) return null;
       if (ptr.fader && ptr.down) {
         const z = n.clone().multiplyScalar(-0.62).addScaledVector(u, 0.75).addScaledVector(rp, -0.1);
-        return { at: hit.addScaledVector(n, 26 * s), q: frameFrom(z, n.clone().addScaledVector(u, 0.4)), pose: 'pinch', ref: 'pinch', scale: s, fast: true };
+        return { at: hit, q: frameFrom(z, n.clone().addScaledVector(u, 0.4)), pose: 'pinch', ref: 'pinch', scale: s, fast: true };
       }
       const z = n.clone().multiplyScalar(-0.62).addScaledVector(u, 0.7).addScaledVector(rp, -0.3);
-      return { at: hit.addScaledVector(n, (ptr.down ? 17 : 46) * s), q: frameFrom(z, n.clone().addScaledVector(u, 0.3)), pose: 'point', ref: 'tip', scale: s, fast: true };
+      return { at: hit, q: frameFrom(z, n.clone().addScaledVector(u, 0.3)), pose: 'point', ref: 'tip', scale: s, fast: true };
     }
     // walking around: point at whatever is under the cursor (or was just tapped)
-    if (touch || !st.hover) return null;
+    if (touch || !st.hover) return null;   // (only reached with a free mouse)
     if (ptr.target?.closest?.('header, #dock, .focusbar, .hint, .dlg, .m3d')) return null;
     const r = rayAt(ptr.x, ptr.y), at = r.origin.clone().addScaledVector(r.direction, 1050).addScaledVector(c.u, -90).addScaledVector(c.r, 30);
     const z = r.direction.clone().addScaledVector(c.u, 0.25).addScaledVector(c.r, -0.12);

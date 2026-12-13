@@ -558,7 +558,7 @@ function swapBong(type) {
   placeBongs(true); S.saveSoon();
   toast(`${BONGS[type].name} steht jetzt am Tisch`);
 }
-S.saveExtra = () => ({ bongs: bongState, hands: hands.enabled });
+S.saveExtra = () => ({ bongs: bongState, handsOn: hands.enabled });
 
 // smoking: lean in, pull (ember, bubbles, smoke), exhale, then ~15 s high
 let smoking = null, holdSmoke = null;
@@ -1093,13 +1093,55 @@ function setHover(o, e) {
     tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`; tip.hidden = false;
   } else tip.hidden = true;
 }
+// shooter mode (desktop with hands on): the mouse is captured, moves the view, clicks act on what is in the crosshair
+const FINE = matchMedia('(hover: hover) and (pointer: fine)');
+const fpsWanted = () => hands.enabled && FINE.matches;
+const locked = () => document.pointerLockElement === canvas;
+const CENTER = { get clientX() { return innerWidth / 2; }, get clientY() { return innerHeight / 2; } };
+let lockClick = false, lockRetry = 0, walkT = 0;
+function requestLock() {
+  if (locked() || performance.now() < lockRetry) return;
+  lockRetry = performance.now() + 1200;
+  try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch (_) {}
+}
+document.addEventListener('pointerlockchange', () => {
+  const on = locked();
+  document.body.classList.toggle('fps', on);
+  if (on) { drag = null; setHover(pick(CENTER), CENTER); } else { setHover(null); tip.hidden = true; document.body.classList.remove('aimhit'); lockRetry = performance.now() + 1200; }
+  updateFpsHud(); dirty = true;
+});
+document.addEventListener('pointerlockerror', () => { lockRetry = performance.now() + 1500; });
+function updateFpsHud() {
+  const b = document.body;
+  b.classList.toggle('handcursor', hands.enabled && FINE.matches);
+  b.classList.toggle('fpsidle', fpsWanted() && !locked() && !view.focus);
+}
+document.addEventListener('mousemove', e => {
+  if (!locked()) return;
+  if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;   // some browsers report a jump right after locking
+  if (!view.anim && !smoking && !view.focus) {
+    const k = 0.0022 * (0.45 + 0.55 * slow);
+    view.yaw -= e.movementX * k;
+    view.pitch = THREE.MathUtils.clamp(view.pitch - e.movementY * k, -1.45, 0.9);
+    applyLook();
+  }
+  setHover(pick(CENTER), CENTER);
+});
+function act(o) {
+  if (o?.userData.bong) { if (o.userData.bong === bongState.desk) smoke(); else swapBong(o.userData.bong); }
+  else if (o?.userData.machine) focusOn(o.userData.machine);
+  else if (o?.userData.seat && view.seat !== o.userData.seat) sit(o.userData.seat);
+}
 canvas.addEventListener('pointerdown', e => {
+  if (locked()) { if (e.button === 0) lockClick = true; return; }
+  if (e.pointerType === 'mouse' && fpsWanted() && !view.focus && !onPanel(e)) { requestLock(); return; }
   if (onPanel(e) || drag) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch, moved: false };
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', e => {
+  if (locked()) return;
   if (!drag) { if (e.pointerType === 'mouse') setHover(onPanel(e) ? null : pick(e), e); return; }
   if (e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -1121,13 +1163,11 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 canvas.addEventListener('pointerup', e => {
+  if (locked()) { if (lockClick && !view.anim) act(pick(CENTER)); lockClick = false; return; }
   if (drag && e.pointerId !== drag.id) return;
   const d = drag; drag = null; canvas.style.cursor = hover ? 'pointer' : 'grab';
   if (!d || d.moved) return;
-  const o = pick(e);
-  if (o?.userData.bong) { if (o.userData.bong === bongState.desk) smoke(); else swapBong(o.userData.bong); }
-  else if (o?.userData.machine) focusOn(o.userData.machine);
-  else if (o?.userData.seat && view.seat !== o.userData.seat) sit(o.userData.seat);
+  act(pick(e));
 });
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => {
@@ -1267,6 +1307,14 @@ function loop(now) {
       dirty = true; gl.shadowMap.needsUpdate = true;
     }
   }
+  if (locked()) {
+    if (view.focus || !fpsWanted() || document.body.classList.contains('modal')) document.exitPointerLock();
+    else if (dirty) { setHover(pick(CENTER), CENTER); document.body.classList.toggle('aimhit', !!hover); }
+  } else if (fpsWanted() && !view.focus && !view.anim && !document.body.classList.contains('modal') && navigator.userActivation?.isActive) requestLock();
+  const fi = fpsWanted() && !locked() && !view.focus;
+  if (fi !== document.body.classList.contains('fpsidle')) updateFpsHud();
+  walkT += (keys.size || joyV ? dt : 0);
+  handState.walk = walkT; handState.walking = keys.size || joyV ? 1 : 0;
   if (hands.update(now, dt, handState)) dirty = true;
   if (dirty) {
     cullPanels();
@@ -1290,6 +1338,8 @@ const handState = {
   get focus() { return view.focus; },
   get zoom() { return view.zoom; },
   get hover() { return hover; },
+  get locked() { return locked(); },
+  walk: 0, walking: 0,
   panelOf: m => m?.g?.hole || null,
 };
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
@@ -1375,7 +1425,9 @@ $('#sit').onclick = toggleSit;
 function toggleHands(v = !hands.enabled, quiet) {
   hands.enabled = v; dirty = true;
   const b = $('#handsBtn'); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v);
-  if (!quiet) { toast(v ? 'Hände an' : 'Hände aus'); S.saveSoon(); }
+  if (!v && locked()) document.exitPointerLock();
+  updateFpsHud();
+  if (!quiet) { toast(v ? (FINE.matches ? 'Hände an: Klick fängt die Maus, steuern wie im Shooter · Esc gibt sie frei' : 'Hände an') : 'Hände aus'); S.saveSoon(); }
 }
 $('#handsBtn').onclick = () => toggleHands();
 
@@ -1445,7 +1497,7 @@ setupMachines(saved?.machines);
   if (all && new Set(all).size === all.length && all.every(t => BONGS[t])) { bongState.desk = b.desk; bongState.shelf = [...b.shelf, ...BONG_TYPES.filter(t => !all.includes(t))]; }
 }
 placeBongs(false);
-toggleHands(saved?.hands !== false, true);
+toggleHands(saved?.handsOn === true, true);
 resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
