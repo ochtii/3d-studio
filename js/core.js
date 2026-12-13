@@ -89,7 +89,7 @@ S.knob = ({ value = 0.5, def = 0.5, cls = '', size = 40, onChange = () => {}, la
   const set = (nv, fire = true) => { nv = S.clamp(nv, 0, 1); if (nv === v) return; v = nv; draw(); if (fire) onChange(v); };
   draw();
   el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); sy = e.clientY; sv = v; el.classList.add('drag'); el.focus({ preventScroll: true }); });
-  el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) set(sv + (sy - e.clientY) / (e.shiftKey ? 900 : 220)); });
+  el.addEventListener('pointermove', e => { if (!el.hasPointerCapture(e.pointerId)) return; if (S.gesture) { set(sv); return; } set(sv + (sy - e.clientY) / (e.shiftKey ? 900 : 220)); });
   const up = () => el.classList.remove('drag');
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { if (document.activeElement !== el) return; e.preventDefault(); set(v - Math.sign(e.deltaY) * (e.shiftKey ? 0.005 : 0.025)); }, { passive: false });
@@ -101,6 +101,7 @@ S.knob = ({ value = 0.5, def = 0.5, cls = '', size = 40, onChange = () => {}, la
   });
   el.set = nv => set(nv, false);
   el.get = () => v;
+  el.restore = () => { if (el.classList.contains('drag')) { set(sv); el.classList.remove('drag'); } };
   return el;
 };
 

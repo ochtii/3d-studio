@@ -329,6 +329,7 @@ function mount(m, dropIn) {
 }
 function unmount(m) {
   scene.remove(m.g.group);
+  m.g.el.remove();                       // CSS3DObject only cleans up when removed directly, not via its parent
   m.g.body.geometry.dispose(); m.g.body.material.dispose();
 }
 function layout() {
@@ -354,16 +355,27 @@ function layout() {
   dirty = true;
 }
 // camera pose that looks straight down onto a machine's panel and fits it on screen
-function poseFor(m) {
+function frame(m) {
+  const { w, h } = m.g, vw = innerWidth, vh = innerHeight;
+  const uh = Math.max(200, vh - (vw > 820 ? 150 : 230)) / vh, uw = vw > 900 ? (vw - 320) / vw : (vw - 16) / vw;
+  const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * camera.aspect);
+  const d = Math.max((w / 2) / (Math.tan(hf) * uw), (h / 2) / (Math.tan(vf) * uh)) * 1.02;
+  return { d, vf, upp: 2 * Math.tan(vf) * d / vh };           // upp: world units per screen pixel at zoom 1
+}
+const ZMAX = 5;
+function clampPan(m, z, pan) {
+  const { upp } = frame(m), u = upp / z;
+  const mx = Math.max(0, m.g.w / 2 - innerWidth * u / 2 + 40), my = Math.max(0, m.g.h / 2 - innerHeight * u / 2 + 90);
+  pan.x = THREE.MathUtils.clamp(pan.x, -mx, mx); pan.y = THREE.MathUtils.clamp(pan.y, -my, my);
+  return pan;
+}
+function poseFor(m, zoom = 1, pan = { x: 0, y: 0 }) {
   const { w, h, tilt, target } = m.g;
   const n = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
   const up = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt));
-  const c = target.clone().add(n.clone().multiplyScalar(1));
-  const vw = innerWidth, vh = innerHeight;
-  const uh = Math.max(200, vh - (vw > 820 ? 150 : 230)) / vh, uw = vw > 900 ? (vw - 320) / vw : (vw - 16) / vw;
-  const vf = THREE.MathUtils.degToRad(camera.fov) / 2;
-  const hf = Math.atan(Math.tan(vf) * camera.aspect);
-  const d = Math.max((w / 2) / (Math.tan(hf) * uw), (h / 2) / (Math.tan(vf) * uh)) * 1.02;
+  const c = target.clone().add(n.clone().multiplyScalar(1)).add(new THREE.Vector3(pan.x, 0, 0)).add(up.clone().multiplyScalar(pan.y));
+  const vw = innerWidth, vh = innerHeight, fr = frame(m), vf = fr.vf, d = fr.d / zoom;
+  void w; void h;
   // shift the view so the panel sits in the free band between the HUD bars
   const topH = vw > 820 ? 64 : 104, botH = vw > 820 ? 86 : 110;
   c.add(up.clone().multiplyScalar(((topH - botH) / 2) / vh * 2 * Math.tan(vf) * d));
@@ -376,13 +388,13 @@ function poseFor(m) {
 const HOME = { pos: new THREE.Vector3(0, EYE + 0.05 * U, DESK.d / 2 + 1.05 * U), yaw: 0, pitch: -0.5 };
 const SHELF = { pos: new THREE.Vector3(0, EYE, DESK.d / 2 + 1.0 * U), yaw: 0, pitch: -0.13 };
 const qFrom = (yaw, pitch) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null };
+const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 } };
 camera.position.copy(HOME.pos); camera.quaternion.copy(qFrom(view.yaw, view.pitch));
 let dirty = true;
 function flyTo(pos, q, ms = 750) { view.anim = { p0: camera.position.clone(), q0: camera.quaternion.clone(), p1: pos, q1: q, t0: performance.now(), ms }; dirty = true; }
 function focusOn(m) {
   if (!m?.g) return;
-  view.focus = m;
+  view.focus = m; view.zoom = 1; view.pan = { x: 0, y: 0 };
   const { pos, q } = poseFor(m);
   flyTo(pos, q);
   updateHud();
@@ -393,6 +405,27 @@ function toFree() {
   if (view.anim) { camera.position.copy(view.anim.p1); camera.quaternion.copy(view.anim.q1); view.anim = null; }
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   view.yaw = e.y; view.pitch = e.x; view.focus = null; updateHud();
+}
+// zoom so that the panel point under screen point (sx0,sy0) at the start ends up under (sx,sy)
+function zoomTo(z, sx, sy, start) {
+  const m = view.focus; if (!m) return;
+  const st = start || { z: view.zoom, pan: { ...view.pan }, sx, sy };
+  z = THREE.MathUtils.clamp(z, 1, ZMAX);
+  const { upp } = frame(m), cx = innerWidth / 2, cy = innerHeight / 2, u0 = upp / st.z, u1 = upp / z;
+  const px = st.pan.x + (st.sx - cx) * u0, py = st.pan.y - (st.sy - cy) * u0;
+  view.zoom = z;
+  view.pan = clampPan(m, z, { x: px - (sx - cx) * u1, y: py + (sy - cy) * u1 });
+  const { pos, q } = poseFor(m, view.zoom, view.pan);
+  if (view.anim) view.anim = null;
+  camera.position.copy(pos); camera.quaternion.copy(q); dirty = true;
+  updateZoomLabel();
+}
+function zoomAnimated(z) {
+  const m = view.focus; if (!m) return;
+  view.zoom = THREE.MathUtils.clamp(z, 1, ZMAX);
+  view.pan = clampPan(m, view.zoom, view.pan);
+  const { pos, q } = poseFor(m, view.zoom, view.pan);
+  flyTo(pos, q, 300); updateZoomLabel();
 }
 function applyLook() { camera.quaternion.copy(qFrom(view.yaw, view.pitch)); dirty = true; }
 
@@ -427,6 +460,12 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (!drag) { if (e.pointerType === 'mouse') setHover(pick(e), e); return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (pinch) return;
+  if (view.focus && view.zoom > 1.01 && !view.anim) {
+    if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; drag.start = { z: view.zoom, pan: { ...view.pan }, sx: drag.x, sy: drag.y }; }
+    if (drag.moved && drag.start) zoomTo(view.zoom, e.clientX, e.clientY, drag.start);
+    return;
+  }
   if (!drag.moved && Math.hypot(dx, dy) > 5) {
     drag.moved = true; tip.hidden = true;
     if (view.focus || view.anim) { toFree(); drag.yaw = view.yaw; drag.pitch = view.pitch; }
@@ -448,9 +487,51 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  if (view.focus || view.anim) toFree();
+  if (view.focus) { zoomTo(view.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); return; }
+  if (view.anim) toFree();
   walk(0, -Math.sign(e.deltaY) * 180);
 }, { passive: false });
+// trackpad pinch / ctrl+wheel over a panel zooms too (plain wheel stays with the knobs)
+css.domElement.addEventListener('wheel', e => {
+  if (!view.focus || !e.ctrlKey) return;
+  e.preventDefault(); zoomTo(view.zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+}, { passive: false });
+
+// two-finger pinch & pan, anywhere (also on top of a panel)
+const pts = new Map();
+let pinch = null;
+S.gesture = false; S.gestureUntil = 0;
+const ptsArr = () => [...pts.values()];
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target });
+  if (pts.size === 2 && view.focus) {
+    const [a, b] = ptsArr();
+    S.gesture = true; drag = null;
+    for (const p of [a, b]) { const k = p.t.closest?.('.knob') || p.t; k.restore?.(); try { for (const id of pts.keys()) k.releasePointerCapture?.(id); } catch (_) {} }
+    if (view.anim) { camera.position.copy(view.anim.p1); camera.quaternion.copy(view.anim.q1); view.anim = null; }
+    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, start: { z: view.zoom, pan: { ...view.pan }, sx: (a.x + b.x) / 2, sy: (a.y + b.y) / 2 } };
+  }
+}, true);
+document.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pinch && pts.size >= 2) {
+    e.preventDefault();
+    const [a, b] = ptsArr();
+    zoomTo(pinch.start.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, (a.x + b.x) / 2, (a.y + b.y) / 2, pinch.start);
+  }
+}, { capture: true, passive: false });
+const ptEnd = e => {
+  if (!pts.delete(e.pointerId)) return;
+  if (pinch && pts.size < 2) { pinch = null; S.gestureUntil = performance.now() + 400; }
+  if (!pts.size) S.gesture = false;
+};
+document.addEventListener('pointerup', ptEnd, true);
+document.addEventListener('pointercancel', ptEnd, true);
+document.addEventListener('click', e => { if (performance.now() < S.gestureUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+// stop the browser's own page zoom inside the studio
+document.addEventListener('gesturestart', e => e.preventDefault());
 
 // walking
 const keys = new Set();
@@ -470,6 +551,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'Escape') goHome();
   else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
   else if (e.code === 'KeyR') goShelf();
+  else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
+  else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -492,6 +575,14 @@ function loop(now) {
     if (t >= 1) view.anim = null;
     dirty = true;
   }
+  for (const m of leaving) {
+    const g = m.g, k = 1 - Math.exp(-dt * 7);
+    g.group.position.lerp(g.target, k);
+    g.group.scale.multiplyScalar(1 - k * 0.55);
+    g.group.rotation.x += (0 - g.group.rotation.x) * k;
+    dirty = true; gl.shadowMap.needsUpdate = true;
+    if (now - g.leaving > 900) { unmount(m); leaving.delete(m); }
+  }
   for (const m of S.machines) {
     const g = m.g; if (!g) continue;
     const p = g.group.position;
@@ -511,7 +602,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   gl.setSize(w, h); css.setSize(w, h);
   camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix();
-  if (view.focus) { const { pos, q } = poseFor(view.focus); camera.position.copy(pos); camera.quaternion.copy(q); view.anim = null; }
+  if (view.focus) { view.pan = clampPan(view.focus, view.zoom, view.pan); const { pos, q } = poseFor(view.focus, view.zoom, view.pan); camera.position.copy(pos); camera.quaternion.copy(q); view.anim = null; }
   dirty = true;
 }
 addEventListener('resize', resize);
@@ -531,11 +622,18 @@ function addFromShelf(type) {
   toast(`${CATALOG[type].name} steht auf dem Tisch`);
   setTimeout(() => focusOn(m), 250);
 }
+const leaving = new Set();
 let undo = null;
 function removeMachine(m) {
   const i = S.machines.indexOf(m);
   S.machines.splice(i, 1);
-  m.destroy?.(); unmount(m);
+  m.destroy?.();
+  // fly back to its place on the shelf, shrinking, then disappear
+  const box = shelfItems.find(o => o.userData.shelf === m.type);
+  m.g.el.style.pointerEvents = 'none';
+  m.g.target.copy(box.position).add(new THREE.Vector3(0, 0, 160));
+  m.g.leaving = performance.now();
+  leaving.add(m);
   undo = { data: m.serialize(), i };
   layout(); gl.shadowMap.needsUpdate = true;
   if (view.focus === m) goHome();
@@ -561,6 +659,7 @@ function updateHud() {
   fbar.hidden = !m;
   if (m) {
     fbar.querySelector('.nm').textContent = CATALOG[m.type].name;
+    updateZoomLabel();
     fbar.querySelector('[data-a=mute]').classList.toggle('on', m.muted);
     fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
     fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
@@ -572,6 +671,13 @@ fbar.querySelector('[data-a=left]').onclick = () => view.focus && moveMachine(vi
 fbar.querySelector('[data-a=right]').onclick = () => view.focus && moveMachine(view.focus, 1);
 fbar.querySelector('[data-a=del]').onclick = () => view.focus && removeMachine(view.focus);
 fbar.querySelector('[data-a=back]').onclick = goHome;
+fbar.querySelector('[data-a=zin]').onclick = () => zoomAnimated(view.zoom * 1.5);
+fbar.querySelector('[data-a=zout]').onclick = () => zoomAnimated(view.zoom / 1.5);
+function updateZoomLabel() {
+  fbar.querySelector('.zl').textContent = Math.round(view.zoom * 100) + ' %';
+  fbar.querySelector('[data-a=zout]').disabled = view.zoom <= 1.001;
+  fbar.querySelector('[data-a=zin]').disabled = view.zoom >= ZMAX - 0.001;
+}
 $('#home').onclick = goHome;
 $('#toShelf').onclick = goShelf;
 $('#addmenu').innerHTML = ORDER.map(t => `<button data-add="${t}"><b>${CATALOG[t].name}</b> ${CATALOG[t].sub}</button>`).join('');
@@ -615,6 +721,7 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefau
 $('#reset').onclick = () => {
   S.stop();
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
+  leaving.forEach(m => unmount(m)); leaving.clear();
   S.machines.length = 0;
   ['909', '303'].forEach(t => addMachine(t));
   S.setBpm(125); goHome();
