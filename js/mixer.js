@@ -33,13 +33,14 @@ const eqDb = v => (v - 0.5) * 30;
 function build() {
   const ctx = S.ensureAudio();
   if (X.n) return X.n;
-  const bus = ctx.createGain(); bus.connect(S.master);
+  // bus -> [main insert] -> post -> master; the meters read post
+  const bus = ctx.createGain(), post = ctx.createGain(); bus.connect(post); post.connect(S.master);
   // tape echo on AUX 1
   const fxIn = ctx.createGain(), dl = ctx.createDelay(3), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), ret = ctx.createGain();
   lp.type = 'lowpass'; lp.frequency.value = 3200; hp.type = 'highpass'; hp.frequency.value = 280;
   fxIn.connect(dl); dl.connect(lp); lp.connect(hp); hp.connect(fb); fb.connect(dl); hp.connect(ret); ret.connect(bus);
   const split = ctx.createChannelSplitter(2), mL = ctx.createAnalyser(), mR = ctx.createAnalyser();
-  mL.fftSize = mR.fftSize = 512; bus.connect(split); split.connect(mL, 0); split.connect(mR, 1);
+  mL.fftSize = mR.fftSize = 512; post.connect(split); split.connect(mL, 0); split.connect(mR, 1);
   const chans = PATCH.map(() => {
     const inp = ctx.createGain(), lo = ctx.createBiquadFilter(), mid = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter();
     lo.type = 'lowshelf'; lo.frequency.value = 100; mid.type = 'peaking'; mid.frequency.value = 1500; mid.Q.value = 0.9; hi.type = 'highshelf'; hi.frequency.value = 8000;
@@ -50,9 +51,10 @@ function build() {
     gate.connect(aux); aux.connect(fxIn); gate.connect(an);
     return { inp, lo, mid, hi, fader, gate, pan, aux, an };
   });
-  X.n = { bus, fxIn, dl, fb, ret, mL, mR, chans, buf: new Float32Array(512) };
+  X.n = { bus, post, fxIn, dl, fb, ret, mL, mR, chans, buf: new Float32Array(512), ins: {} };
   X.ch.forEach((_, i) => applyCh(i));
   applyFx();
+  S.onMixerBuilt?.();                             // outboard gear patched before the first sound gets wired in now
   return X.n;
 }
 function applyCh(i) {
@@ -80,6 +82,21 @@ X.input = (type, stem) => {
   const n = build();
   const ch = PATCH.find(p => p.type === type && p.stem === stem) || PATCH.find(p => p.type === type);
   return ch ? n.chans[ch.i].inp : n.bus;
+};
+// insert points (post-EQ, pre-fader on a channel; between the mix bus and the main fader on 'main'):
+// chain = { input, output } of the outboard gear patched there, or null for the normal path
+X.setInsert = (pt, chain) => {
+  const n = build(), [src, dst] = pt === 'main' ? [n.bus, n.post] : [n.chans[pt].hi, n.chans[pt].fader];
+  src.disconnect();
+  if (chain) { src.connect(chain.input); chain.output.connect(dst); } else src.connect(dst);
+  n.ins[pt] = chain;
+};
+// a small LED on the strip (or the master section) in the colour of the gear inserted there
+X.markInsert = (pt, colors) => {
+  const el = pt === 'main' ? X.el?.querySelector('.master .insl') : X.el?.querySelectorAll('.strip .insl')[pt];
+  if (!el) return;
+  el.classList.toggle('on', colors.length > 0);
+  el.style.background = colors.length ? (colors.length > 1 ? `linear-gradient(90deg,${colors.join(',')})` : colors[0]) : '';
 };
 X.channelsOf = type => PATCH.filter(p => p.type === type);
 X.setConnected = types => {
@@ -136,7 +153,7 @@ X.render = () => {
   const el = S.h(`<div class="machine mixer">
     <div class="strips">${PATCH.map(p => `<div class="strip" data-ch="${p.i}">
       <div class="chn">${p.i + 1}</div>
-      <div class="jack" style="--c:${p.color || STEM_COLOR[p.stem] || '#555'}"></div>
+      <div class="jack" style="--c:${p.color || STEM_COLOR[p.stem] || '#555'}"></div><i class="insl" title="Insert"></i>
       <div class="sec">EQ</div>
       <div class="kc"><span data-k="hi" data-c="--cap:#c8402c"></span><label>HI</label></div>
       <div class="kc"><span data-k="mid" data-c="--cap:#2f8f5b"></span><label>MID</label></div>
@@ -155,7 +172,7 @@ X.render = () => {
         <div class="kc"><span data-fx="fb" data-c="--cap:#d8a41c"></span><label>REPEAT</label></div>
         <div class="kc"><span data-fx="ret" data-c="--cap:#d8a41c"></span><label>RETURN</label></div></div>
       </div>
-      <div class="mfz"><div class="mlbl"><span>L</span><span>R</span></div>${meterHtml(14, 'L')}${meterHtml(14, 'R')}<div data-mfader></div><div class="mname">MAIN MIX</div></div>
+      <div class="mfz"><div class="mlbl"><span>L</span><span>R</span></div>${meterHtml(14, 'L')}${meterHtml(14, 'R')}<div data-mfader></div><div class="mname">MAIN MIX <i class="insl" title="Insert"></i></div></div>
     </div>
   </div>`);
   X.el = el; X.ui = [];

@@ -29,6 +29,7 @@ CATALOG.ms1 = { name: 'MS-1 Monosynth', sub: 'Monophonic', body: 0x1b1a18 };
 CATALOG.jx6 = { name: 'JX-6 Polysynth', sub: 'Polyphonic', body: 0x2c2d30 };
 CATALOG.px5 = { name: 'PX-5 Polysynth', sub: 'Polyphonic', body: 0x121212 };
 CATALOG.fm7 = { name: 'FM-7 FM-Synth', sub: 'Digital FM', body: 0x3a322c };
+CATALOG.ob = { name: 'Outboard-Rack', sub: '19 Zoll', body: 0x161718 };
 const MDESK = { x: -2.95 * U, z: 1.05 * U, yaw: 0.42 };       // device desk: on the left, turned towards the console
 const MIXW = 2.6 * U;                                        // console desk in the middle
 const TDESK = { x: MIXW / 2 + 300 + 0.8 * U, z: 0, yaw: 0, w: 1.6 * U };   // tape recorder table, straight, right next to the console
@@ -620,7 +621,7 @@ function swapBong(type) {
   placeBongs(true); S.saveSoon();
   toast(`${BONGS[type].name} steht jetzt am Tisch`);
 }
-S.saveExtra = () => ({ bongs: bongState, handsOn: hands.enabled, synths: S.synths.map(sy => sy.serialize()) });
+S.saveExtra = () => ({ bongs: bongState, handsOn: hands.enabled, synths: S.synths.map(sy => sy.serialize()), outboard: S.outboard.serialize() });
 
 // smoking: lean in, pull (ember, bubbles, smoke), exhale, then ~15 s high
 let smoking = null, holdSmoke = null;
@@ -861,6 +862,49 @@ function mountTape() {
   TAPE.g = { group, el, obj, hole, body, w, h, T: Td, tilt: t, target, rotX: group.rotation.x };
   MIX.parts.push(body);
   catchFirstClick(el, TAPE);
+}
+// ---------------------------------------------------------------- outboard: a 19" rack on casters, under the tape table, its front leaning back a little
+const OB = { type: 'ob', fixed: true, g: null };
+const OBP = { x: TDESK.x - 520, z: DESK.d / 2 - 70, PY: 150, D: 740, lean: 13 * Math.PI / 180 };
+const obG = new THREE.Group(); obG.position.set(OBP.x, 0, OBP.z); scene.add(obG);
+function mountOutboard() {
+  const el = document.createElement('div');
+  el.className = 'm3d';
+  el.appendChild(S.outboard.render());
+  measure.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  measure.removeChild(el);
+  const { PY, D, lean: a } = OBP, sa = Math.sin(a), ca = Math.cos(a), H = h + 40, topY = PY + H * ca;
+  const group = new THREE.Group(), target = new THREE.Vector3(0, PY + (h / 2) * ca, -(h / 2) * sa);
+  const obj = new CSS3DObject(el); obj.position.z = 1; group.add(obj);
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeMat); hole.position.z = 1; group.add(hole);
+  group.position.copy(target); group.rotation.x = -a; obG.add(group);
+  const dark = std({ color: 0x141516, roughness: 0.6, metalness: 0.5 }), parts = [];
+  const add = m => { m.castShadow = m.receiveShadow = true; m.userData.machine = OB; parts.push(m); return m; };
+  const prism = (pts, depth, mat, x) => {        // a side profile (z, y), extruded along x towards -x from x
+    const sh = new THREE.Shape(); sh.moveTo(...pts[0]); for (const q of pts.slice(1)) sh.lineTo(...q); sh.closePath();
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }), mat);
+    m.rotation.y = -Math.PI / 2; m.position.x = x; obG.add(m); return add(m);
+  };
+  // the gear block behind the front panels, and the wooden cheeks following the lean
+  prism([[-2, PY], [-2 - h * sa, PY + h * ca], [-D + 40, PY + h * ca], [-D + 40, PY]], w, dark, w / 2);
+  const cheek = [[30, 110], [30, PY], [30 - H * sa, topY], [-D, topY], [-D, 110]];
+  for (const sx of [-1, 1]) prism(cheek, 44, wood, sx < 0 ? -w / 2 : w / 2 + 44);
+  add(box(w + 88, 30, D + 30 - H * sa, wood, 0, topY + 15, (30 - H * sa - D) / 2, obG));               // lid
+  const strip = add(box(w, 40, 22, steel, 0, PY + (h + 20) * ca, -(h + 20) * sa + 8, obG)); strip.rotation.x = -a;   // blank strip above the gear
+  add(box(w + 88, 40, D + 30, dark, 0, 90, (30 - D) / 2, obG));                                       // plinth
+  add(box(w, PY - 110, 16, dark, 0, 110 + (PY - 110) / 2, 0, obG));                                   // kick strip
+  for (const sx of [-1, 1]) for (const sz of [0, 1]) {                                               // casters
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 28, 16), std({ color: 0x1b1b1b, roughness: 0.7 }));
+    c.rotation.z = Math.PI / 2; c.position.set(sx * (w / 2 - 10), 34, sz ? -D + 70 : -20); obG.add(c);
+    box(40, 40, 40, steel, sx * (w / 2 - 10), 70, sz ? -D + 70 : -20, obG, false);
+  }
+  MIX.parts.push(...parts);
+  obG.updateMatrixWorld(true);
+  solids.push([OBP.x - w / 2 - 80, OBP.x + w / 2 + 80, OBP.z - D - 20, OBP.z + 80]);
+  OB.g = { group, el, obj, hole, body: parts[0], w, h, T: 0, tilt: Math.PI / 2 - a, target, rotX: -a };
+  catchFirstClick(el, OB);
+  S.outboard.restore(saved?.outboard);
 }
 // ---------------------------------------------------------------- synth rack on the right wall: two tiers, two keyboards each
 // rackG: local x runs along the wall (world +z), local z points from the wall into the room (world -x)
@@ -1141,6 +1185,23 @@ function rebuildCables() {
       lay,
     ], 0x1c1c1e, { xlr: true, r: 11 });
   });
+  // the outboard multicore: out of the back of the rack, along the floor through the gap between the tables,
+  // behind the console and up into its insert connector on the meter bridge
+  if (OB.g) {
+    obG.updateMatrixWorld(true);
+    const oq = obG.getWorldQuaternion(new THREE.Quaternion()), oBack = new THREE.Vector3(0, 0, -1).applyQuaternion(oq);
+    const A = obG.localToWorld(new THREE.Vector3(-OB.g.w / 2 + 150, 300, -OBP.D + 36));
+    const gapX = (MIXW / 2 + TDESK.x - TDESK.w / 2) / 2, MR = 20, fz = back - MR - 6, rx = bx - 420;
+    const f0 = A.clone().addScaledVector(oBack, PLUG_L + 120).setY(MR);
+    const B = new THREE.Vector3(rx, DESK.y + 120, MIX.g.jackZ);
+    cable(A, oBack, B, mixOut, [
+      A.clone().addScaledVector(oBack, PLUG_L + 60).setY(160), f0,
+      new THREE.Vector3(gapX + 160, MR, f0.z - 40), new THREE.Vector3(gapX, MR, f0.z - 200), new THREE.Vector3(gapX, MR, back + 60), new THREE.Vector3(gapX - 120, MR, fz),
+      new THREE.Vector3((gapX + rx) / 2, MR, fz),
+      ...drape(new THREE.Vector3(rx, DESK.y, back), mixOut, new THREE.Vector3(rx + 120, MR, fz)).reverse().slice(1),
+      new THREE.Vector3(rx, DESK.y + MR, back + 50), new THREE.Vector3(rx, DESK.y + MR, MIX.g.jackZ - 330),
+    ], 0x111214, { xlr: true, r: MR });
+  }
   bakeCables();
   gl.shadowMap.needsUpdate = true; dirty = true;
 }
@@ -1212,6 +1273,7 @@ function focusOn(m) {
   const { pos, q } = poseFor(m);
   flyTo(pos, q);
   updateHud();
+  if (m === OB && !OB.hinted) { OB.hinted = true; if (!S.outboard.cables.length) toast('Patchbay: Kabel von SEND (Kanal) zum IN eines Geräts ziehen, vom OUT zurück in RETURN desselben Kanals – schon hängt das Gerät als Insert im Kanal'); }
 }
 function sit(seat) {
   view.focus = null; view.seat = seat; view.yaw = seat.yaw; view.pitch = seat.pitch;
@@ -1477,6 +1539,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyR') goShelf();
   else if (e.code === 'KeyM') focusOn(MIX);
   else if (e.code === 'KeyT') focusOn(TAPE);
+  else if (e.code === 'KeyO') focusOn(OB);
   else if (e.code === 'KeyC') toggleSit();
   else if (e.code === 'KeyH') toggleHands();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
@@ -1621,12 +1684,13 @@ function cullPanels() {
   camera.updateMatrixWorld();
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(pm);
-  for (const m of [...S.machines, MIX, TAPE, ...S.synths]) {
+  for (const m of [...S.machines, MIX, TAPE, OB, ...S.synths]) {
     const g = m.g; if (!g?.group) continue;
     g.group.getWorldPosition(sph.center); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
     g.obj.visible = frustum.intersectsSphere(sph);
   }
   S.mixer.culled = !MIX.g?.obj.visible;           // no meter updates for a console nobody can see
+  S.outboard.culled = !OB.g?.obj.visible;
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1665,13 +1729,14 @@ function moveMachine(m, dir) {
 // ---------------------------------------------------------------- HUD
 const dock = $('#dock'), fbar = $('#focusbar');
 function updateHud() {
-  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button><button data-tape class="${view.focus === TAPE ? 'on' : ''}"><kbd>T</kbd>Bandmaschine</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
+  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button><button data-tape class="${view.focus === TAPE ? 'on' : ''}"><kbd>T</kbd>Bandmaschine</button><button data-ob class="${view.focus === OB ? 'on' : ''}"><kbd>O</kbd>Outboard</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
     + S.synths.map((sy, i) => `<button data-sy="${i}" class="syb${view.focus === sy ? ' on' : ''}"><kbd>${i + 5}</kbd>${sy.def.name}</button>`).join('');
   dock.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => focusOn(S.synths[+b.dataset.sy]));
   synthFocusChanged();
   dock.querySelectorAll('[data-f]').forEach(b => b.onclick = () => focusOn(S.machines[+b.dataset.f]));
   dock.querySelector('[data-mix]').onclick = () => focusOn(MIX);
   dock.querySelector('[data-tape]').onclick = () => focusOn(TAPE);
+  dock.querySelector('[data-ob]').onclick = () => focusOn(OB);
   const m = view.focus;
   fbar.hidden = !m;
   if (m) {
@@ -1754,6 +1819,7 @@ $('#reset').onclick = async () => {
   S.machines.length = 0;
   S.mixer.reset();
   S.synths.forEach(sy => sy.reset());
+  S.outboard.reset();
   setupMachines();
   bongState.desk = BONG_DEFAULT.desk; bongState.shelf = [...BONG_DEFAULT.shelf]; placeBongs(true);
   S.setBpm(125); goHome();
@@ -1769,6 +1835,7 @@ master.value = S.state.master;
 S.mixer.restore(saved?.mixer);
 mountMixer();
 mountTape();
+mountOutboard();
 S.setupSynths(saved?.synths);
 mountSynths();
 S.synths.forEach(labelKeys);
@@ -1784,4 +1851,4 @@ resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { hands, rackG, RACK, gl, kbHeld: () => kbHeld, holdSmoke: t => { holdSmoke = t; }, smokingNow: () => smoking && { t: performance.now() - smoking.t0, done: !!smoking.done }, MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, peek: (x, y, z, tx, ty, tz) => { view.focus = null; view.anim = null; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); dirty = true; }, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { OB, obG, hands, rackG, RACK, gl, kbHeld: () => kbHeld, holdSmoke: t => { holdSmoke = t; }, smokingNow: () => smoking && { t: performance.now() - smoking.t0, done: !!smoking.done }, MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, peek: (x, y, z, tx, ty, tz) => { view.focus = null; view.anim = null; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); dirty = true; }, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
