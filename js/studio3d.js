@@ -11,7 +11,7 @@ await Promise.race([
 const $ = s => document.querySelector(s);
 const U = 1800;                                   // world units per metre (1 unit = 1 panel pixel)
 const DESK = { y: 0.75 * U, w: 2.9 * U, d: 1.0 * U };
-const R = { x0: -3.3 * U, x1: 3.3 * U, z0: -DESK.d / 2 - 0.1 * U, z1: 3.6 * U, h: 2.8 * U };
+const R = { x0: -5.0 * U, x1: 5.0 * U, z0: -DESK.d / 2 - 0.1 * U, z1: 6.8 * U, h: 3.1 * U };
 const EYE = 1.65 * U;
 const MAX = 6;
 const RISER = { h: 180, z0: -DESK.d / 2 + 20, z1: -60, w: 3500 };
@@ -198,6 +198,7 @@ function plane(w, h, mat, x, y, z, rx = 0, ry = 0) {
   scene.add(m); return m;
 }
 const RW = R.x1 - R.x0, RD = R.z1 - R.z0, RCX = (R.x0 + R.x1) / 2, RCZ = (R.z0 + R.z1) / 2;
+floorTex.repeat.set(RW / (2.2 * U), RD / (2.2 * U));
 plane(RW, RD, std({ map: floorTex, roughness: 0.75 }), RCX, 0, RCZ, -Math.PI / 2);
 plane(RW, RD, std({ color: 0x1b1715, roughness: 1 }), RCX, R.h, RCZ, Math.PI / 2);
 const wallMat = std({ map: wallTex, roughness: 0.95 });
@@ -213,12 +214,13 @@ box(30, 140, RD, skirt, R.x1 - 15, 70, RCZ, scene, false);
 const rug = plane(2.4 * U, 1.5 * U, std({ map: rugTex, roughness: 1 }), 0, 3, DESK.d / 2 + 0.55 * U, -Math.PI / 2);
 rug.rotation.z = Math.PI / 2;
 // window on the left wall
-{
-  const z = 0.9 * U, y = 1.55 * U, ww = 1.5 * U, wh = 1.25 * U, fr = std({ color: 0x0f0d0c, roughness: 0.5 });
+for (const z of [0.9 * U, 3.2 * U]) {
+  const y = 1.55 * U, ww = 1.5 * U, wh = 1.25 * U, fr = std({ color: 0x0f0d0c, roughness: 0.5 });
   plane(ww, wh, new THREE.MeshBasicMaterial({ map: nightTex }), R.x0 + 4, y, z, 0, Math.PI / 2);
   box(60, wh + 80, 60, fr, R.x0 + 30, y, z - ww / 2, scene, false); box(60, wh + 80, 60, fr, R.x0 + 30, y, z + ww / 2, scene, false);
   box(60, 60, ww, fr, R.x0 + 30, y + wh / 2, z, scene, false); box(120, 60, ww + 120, fr, R.x0 + 60, y - wh / 2, z, scene, false);
   box(40, wh, 40, fr, R.x0 + 30, y, z, scene, false); box(40, 40, ww, fr, R.x0 + 30, y, z, scene, false);
+  if (z > U) continue;
   const moon = new THREE.DirectionalLight(0x7b8cff, 0.35);
   moon.position.set(R.x0, y + 400, z); moon.target.position.set(0, DESK.y, 0); scene.add(moon, moon.target);
 }
@@ -279,6 +281,7 @@ const solids = [
   [R.x1 - 700, R.x1, R.z0, R.z0 + 700],                       // plant
 ];
 const FZ = R.z1;                                              // front wall
+let sofaSeat = null;
 const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color: 0x35605b, roughness: 0.95 });
 { // sofa against the front wall, facing the desk
   const g = new THREE.Group(), w = 2.3 * U, d = 0.95 * U;
@@ -292,6 +295,7 @@ const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color:
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(50, 60, 50, steel, sx * (w / 2 - 80), 30, sz * (d / 2 - 80), g);
   g.position.set(0, 0, FZ - d / 2 - 40); scene.add(g);
   solids.push([-w / 2, w / 2, FZ - d - 40, FZ]);
+  sofaSeat = { g, pos: new THREE.Vector3(0, 1.0 * U, FZ - 0.6 * U), stand: new THREE.Vector3(0.9 * U, EYE, FZ - 1.6 * U) };
 }
 { // coffee table with a turntable and records
   const g = new THREE.Group(), w = 1.2 * U, d = 0.6 * U, h = 0.42 * U;
@@ -322,11 +326,11 @@ const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color:
       r.rotation.z = (Math.random() - 0.5) * 0.06; x += 16 + Math.random() * 6;
     }
   }
-  g.rotation.y = -Math.PI / 2; g.position.set(R.x1 - dep / 2 - 10, 0, 2.15 * U); scene.add(g);
-  solids.push([R.x1 - dep, R.x1, 2.15 * U - W / 2, 2.15 * U + W / 2]);
+  g.rotation.y = -Math.PI / 2; g.position.set(R.x1 - dep / 2 - 10, 0, 3.0 * U); scene.add(g);
+  solids.push([R.x1 - dep, R.x1, 3.0 * U - W / 2, 3.0 * U + W / 2]);
 }
 { // door on the left wall
-  const z = 2.75 * U, dw = 0.9 * U, dh = 2.05 * U, frame = std({ color: 0x15110e, roughness: 0.5 });
+  const z = 5.4 * U, dw = 0.9 * U, dh = 2.05 * U, frame = std({ color: 0x15110e, roughness: 0.5 });
   box(40, dh, dw, std({ color: 0x5a3a22, roughness: 0.6 }), R.x0 + 22, dh / 2, z, scene, false);
   for (let i = 0; i < 2; i++) box(10, dh * 0.38, dw * 0.7, std({ color: 0x4a2f1b, roughness: 0.6 }), R.x0 + 46, dh * (0.28 + i * 0.44), z, scene, false);
   box(70, dh + 60, 60, frame, R.x0 + 35, (dh + 60) / 2, z - dw / 2 - 30, scene, false);
@@ -366,6 +370,63 @@ const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color:
   const r2 = plane(2.6 * U, 1.7 * U, std({ map: rugTex, roughness: 1 }), 0, 3, FZ - 1.45 * U, -Math.PI / 2);
   r2.material = std({ map: rugTex, roughness: 1, color: 0x9ab0c8 });
 }
+// ---- seats: desk chair, sofa, armchair
+const seats = [];
+const seatMeshes = [];
+function addSeat(group, seat) {
+  group.traverse(o => { if (o.isMesh) { o.userData.seat = seat; seatMeshes.push(o); o.castShadow = o.receiveShadow = true; } });
+  seats.push(seat);
+}
+const CHAIR_Z = DESK.d / 2 + 0.5 * U;
+{ // office chair at the desk, facing the desk
+  const g = new THREE.Group(), cloth = std({ color: 0x232527, roughness: 0.9 }), chrome = std({ color: 0x9a9a9a, metalness: 0.9, roughness: 0.3 });
+  for (let i = 0; i < 5; i++) {
+    const leg = box(330, 34, 60, chrome, 0, 70, 0, g); leg.geometry.translate(165, 0, 0); leg.rotation.y = i * Math.PI * 2 / 5;
+    const c = new THREE.Mesh(new THREE.SphereGeometry(32, 10, 8), cloth); c.position.set(Math.cos(i * Math.PI * 2 / 5) * 320, 32, -Math.sin(i * Math.PI * 2 / 5) * 320); g.add(c);
+  }
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(30, 36, 0.4 * U, 16), chrome); post.position.y = 70 + 0.2 * U; g.add(post);
+  box(560, 90, 540, cloth, 0, 0.48 * U, 0, g);
+  const back = box(520, 620, 80, cloth, 0, 0.48 * U + 380, 300, g); back.rotation.x = -0.12;
+  box(40, 220, 40, chrome, 0, 0.48 * U + 100, 290, g);
+  for (const sx of [-1, 1]) { box(40, 180, 40, chrome, sx * 300, 0.48 * U + 120, 40, g); box(80, 30, 300, cloth, sx * 300, 0.48 * U + 215, 40, g); }
+  g.position.set(0, 0, CHAIR_Z); g.rotation.y = 0.12; scene.add(g);
+  solids.push([-0.32 * U, 0.32 * U, CHAIR_Z - 0.32 * U, CHAIR_Z + 0.32 * U]);
+  addSeat(g, { id: 'chair', name: 'Bürostuhl', pos: new THREE.Vector3(0, 1.2 * U, CHAIR_Z + 0.06 * U), yaw: 0, pitch: -0.62, stand: new THREE.Vector3(0, EYE, CHAIR_Z + 0.85 * U) });
+}
+{ // armchair by the record shelf, facing into the room
+  const g = new THREE.Group(), leather = std({ color: 0x7a3b1e, roughness: 0.55 });
+  box(1.0 * U, 0.24 * U, 0.9 * U, leather, 0, 0.12 * U + 80, 0, g);
+  box(0.62 * U, 0.12 * U, 0.66 * U, leather, 0, 0.3 * U, -0.06 * U, g);
+  const bk = box(1.0 * U, 0.62 * U, 0.2 * U, leather, 0, 0.55 * U, 0.36 * U, g); bk.rotation.x = -0.15;
+  for (const sx of [-1, 1]) box(0.18 * U, 0.42 * U, 0.9 * U, leather, sx * 0.41 * U, 0.33 * U, 0, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(40, 80, 40, steel, sx * 0.42 * U, 40, sz * 0.38 * U, g);
+  const x = R.x1 - 1.25 * U, z = 4.9 * U;
+  g.position.set(x, 0, z); g.rotation.y = Math.PI / 2; scene.add(g);
+  addSeat(g, { id: 'arm', name: 'Sessel', pos: new THREE.Vector3(x + 0.08 * U, 1.05 * U, z), yaw: Math.PI / 2, pitch: -0.08, stand: new THREE.Vector3(x - 1.0 * U, EYE, z) });
+  solids.push([x - 0.45 * U, x + 0.45 * U, z - 0.5 * U, z + 0.5 * U]);
+}
+{ // second plant, back-left corner
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(260, 200, 480, 28), std({ color: 0x2b2b2b, roughness: 0.6 })); pot.position.y = 240; g.add(pot);
+  const leaf = std({ color: 0x3d7a3a, roughness: 0.7 });
+  for (let i = 0; i < 18; i++) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(110, 12, 8), leaf);
+    l.scale.set(0.5, 5 + Math.random() * 3, 1.2);
+    const a = i / 18 * Math.PI * 2;
+    l.position.set(Math.cos(a) * 140, 800 + Math.random() * 350, Math.sin(a) * 140);
+    l.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); g.add(l);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  g.position.set(R.x0 + 500, 0, R.z0 + 500); scene.add(g);
+  solids.push([R.x0, R.x0 + 800, R.z0, R.z0 + 800]);
+}
+// ceiling spots to light the bigger room
+for (const [x, z] of [[-2.6 * U, 2.6 * U], [2.6 * U, 2.6 * U], [0, 3.6 * U]]) {
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(90, 90, 20, 24), new THREE.MeshBasicMaterial({ color: 0xfff1d6 }));
+  disc.position.set(x, R.h - 10, z); scene.add(disc);
+  const l = new THREE.PointLight(0xffe0b8, 0.55, 4.5 * U, 0); l.position.set(x, R.h - 200, z); scene.add(l);
+}
+addSeat(sofaSeat.g, { id: 'sofa', name: 'Sofa', pos: sofaSeat.pos, yaw: 0, pitch: -0.12, stand: sofaSeat.stand });
 // pendant lamp + key light on the desk
 {
   const y = R.h - 0.62 * U, z = 0.1 * U;
@@ -442,10 +503,12 @@ function layout() {
     for (const m of r.list) {
       const { w, h, T } = m.g;
       m.g.tilt = t;
-      m.g.group.rotation.set(-Math.PI / 2 + t, 0, 0);
+      m.g.rotX = -Math.PI / 2 + t;
       m.g.target.set(x + w / 2, r.baseY + (h / 2) * Math.sin(t) + T * Math.cos(t), r.frontZ - (h / 2) * Math.cos(t) + T * Math.sin(t));
-      if (m.g.drop) { m.g.group.position.copy(m.g.target).add(new THREE.Vector3(0, 900, 300)); m.g.drop = false; }
-      else if (m.g.group.position.lengthSq() === 0) m.g.group.position.copy(m.g.target);
+      if (m.g.drop) {
+        const from = shelfItems.find(o => o.userData.shelf === m.type).position;
+        m.g.group.position.copy(from).add(new THREE.Vector3(0, 0, 160)); m.g.group.scale.setScalar(0.4); m.g.group.rotation.set(0, 0, 0); m.g.drop = false;
+      } else if (m.g.group.position.lengthSq() === 0) { m.g.group.position.copy(m.g.target); m.g.group.rotation.set(m.g.rotX, 0, 0); }
       x += w + gap;
     }
   }
@@ -485,7 +548,7 @@ function poseFor(m, zoom = 1, pan = { x: 0, y: 0 }) {
 const HOME = { pos: new THREE.Vector3(0, EYE + 0.05 * U, DESK.d / 2 + 1.05 * U), yaw: 0, pitch: -0.5 };
 const SHELF = { pos: new THREE.Vector3(0, EYE, DESK.d / 2 + 1.0 * U), yaw: 0, pitch: -0.13 };
 const qFrom = (yaw, pitch) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 } };
+const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 }, seat: null };
 camera.position.copy(HOME.pos); camera.quaternion.copy(qFrom(view.yaw, view.pitch));
 let dirty = true;
 function flyTo(pos, q, ms = 750) { view.anim = { p0: camera.position.clone(), q0: camera.quaternion.clone(), p1: pos, q1: q, t0: performance.now(), ms }; dirty = true; }
@@ -496,7 +559,23 @@ function focusOn(m) {
   flyTo(pos, q);
   updateHud();
 }
-function goHome() { view.focus = null; view.yaw = HOME.yaw; view.pitch = HOME.pitch; flyTo(HOME.pos.clone(), qFrom(HOME.yaw, HOME.pitch)); updateHud(); }
+function sit(seat) {
+  view.focus = null; view.seat = seat; view.yaw = seat.yaw; view.pitch = seat.pitch;
+  flyTo(seat.pos.clone(), qFrom(seat.yaw, seat.pitch), 900); updateHud();
+}
+function standUp() {
+  const s = view.seat; if (!s) return;
+  view.seat = null; view.focus = null; view.pitch = Math.max(-0.5, view.pitch * 0.5);
+  flyTo(s.stand.clone(), qFrom(view.yaw, view.pitch), 700); updateHud();
+}
+function toggleSit() {
+  if (view.seat) return standUp();
+  const p = camera.position;
+  let best = seats[0], bd = Infinity;
+  for (const st of seats) { const d = Math.hypot(st.pos.x - p.x, st.pos.z - p.z); if (d < bd) { bd = d; best = st; } }
+  sit(bd < 2.4 * U ? best : seats.find(st => st.id === 'chair'));
+}
+function goHome() { if (view.seat) { view.focus = null; view.yaw = view.seat.yaw; view.pitch = view.seat.pitch; flyTo(view.seat.pos.clone(), qFrom(view.yaw, view.pitch)); updateHud(); return; } view.focus = null; view.yaw = HOME.yaw; view.pitch = HOME.pitch; flyTo(HOME.pos.clone(), qFrom(HOME.yaw, HOME.pitch)); updateHud(); }
 function goShelf() { view.focus = null; view.yaw = SHELF.yaw; view.pitch = SHELF.pitch; flyTo(SHELF.pos.clone(), qFrom(SHELF.yaw, SHELF.pitch)); updateHud(); }
 function toFree() {
   if (view.anim) { camera.position.copy(view.anim.p1); camera.quaternion.copy(view.anim.q1); view.anim = null; }
@@ -533,7 +612,7 @@ let drag = null, hover = null;
 function pick(e) {
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects([...shelfItems, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
+  const hits = ray.intersectObjects([...shelfItems.filter(o => o.visible), ...seatMeshes, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
   return hits[0]?.object || null;
 }
 function setHover(o, e) {
@@ -544,7 +623,10 @@ function setHover(o, e) {
     canvas.style.cursor = o ? 'pointer' : 'grab';
     dirty = true;
   }
-  if (o?.userData.shelf) {
+  if (o?.userData.seat) {
+    tip.textContent = view.seat === o.userData.seat ? `${o.userData.seat.name}: Du sitzt hier` : `${o.userData.seat.name}: Klicken zum Hinsetzen`;
+    tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`; tip.hidden = false;
+  } else if (o?.userData.shelf) {
     const c = CATALOG[o.userData.shelf];
     tip.textContent = S.machines.length >= MAX ? `${c.name}: Der Tisch ist voll` : `${c.name} ${c.sub}: Klicken zum Aufstellen`;
     tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`; tip.hidden = false;
@@ -584,6 +666,7 @@ canvas.addEventListener('pointerup', e => {
   const o = pick(e);
   if (o?.userData.shelf) addFromShelf(o.userData.shelf);
   else if (o?.userData.machine) focusOn(o.userData.machine);
+  else if (o?.userData.seat && view.seat !== o.userData.seat) sit(o.userData.seat);
 });
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => {
@@ -639,6 +722,7 @@ const BODY = 230;
 const blocked = (x, z) => x < R.x0 + BODY || x > R.x1 - BODY || z < R.z0 + BODY || z > R.z1 - BODY ||
   solids.some(b => x > b[0] - BODY && x < b[1] + BODY && z > b[2] - BODY && z < b[3] + BODY);
 function walk(strafe, fwd) {
+  if (view.seat) { view.seat = null; updateHud(); }
   const p = camera.position, s = Math.sin(view.yaw), c = Math.cos(view.yaw);
   const dx = -s * fwd + c * strafe, dz = -c * fwd - s * strafe, stuck = blocked(p.x, p.z);
   if (stuck || !blocked(p.x + dx, p.z)) p.x += dx;   // slide along walls and furniture
@@ -673,6 +757,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Escape') goHome();
   else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
   else if (e.code === 'KeyR') goShelf();
+  else if (e.code === 'KeyC') toggleSit();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
   else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
 });
@@ -706,14 +791,16 @@ function loop(now) {
     g.group.scale.multiplyScalar(1 - k * 0.55);
     g.group.rotation.x += (0 - g.group.rotation.x) * k;
     dirty = true; gl.shadowMap.needsUpdate = true;
-    if (now - g.leaving > 900) { unmount(m); leaving.delete(m); }
+    if (now - g.leaving > 900) { unmount(m); leaving.delete(m); syncShelf(); }
   }
   for (const m of S.machines) {
     const g = m.g; if (!g) continue;
-    const p = g.group.position;
-    if (p.distanceToSquared(g.target) > 0.25) {
-      p.lerp(g.target, 1 - Math.exp(-dt * 9));
-      if (p.distanceToSquared(g.target) < 0.25) p.copy(g.target);
+    const p = g.group.position, k = 1 - Math.exp(-dt * 6);
+    if (p.distanceToSquared(g.target) > 0.25 || Math.abs(g.group.rotation.x - g.rotX) > 1e-4 || g.group.scale.x < 0.9999) {
+      p.lerp(g.target, k);
+      g.group.rotation.x += (g.rotX - g.group.rotation.x) * k;
+      g.group.scale.setScalar(g.group.scale.x + (1 - g.group.scale.x) * k);
+      if (p.distanceToSquared(g.target) < 0.25 && Math.abs(g.group.rotation.x - g.rotX) < 1e-3) { p.copy(g.target); g.group.rotation.x = g.rotX; g.group.scale.setScalar(1); }
       dirty = true; gl.shadowMap.needsUpdate = true;
     }
   }
@@ -749,11 +836,21 @@ function addMachine(type, saved, at, drop = false) {
   const m = S.types[type].create(saved);
   if (at == null) S.machines.push(m); else S.machines.splice(at, 0, m);
   mount(m, drop);
-  layout(); gl.shadowMap.needsUpdate = true;
+  layout(); syncShelf();
   S.saveSoon(); updateHud();
   return m;
 }
+const onDesk = type => S.machines.some(m => m.type === type) || [...leaving].some(m => m.type === type);
+function syncShelf() {
+  for (const o of shelfItems) o.visible = !onDesk(o.userData.shelf);
+  gl.shadowMap.needsUpdate = true; dirty = true;
+  const menu = $('#addmenu'), free = ORDER.filter(t => !onDesk(t));
+  menu.innerHTML = free.length ? free.map(t => `<button data-add="${t}"><b>${CATALOG[t].name}</b> ${CATALOG[t].sub}</button>`).join('') : '<p>Alle Geräte stehen schon auf dem Tisch.</p>';
+  menu.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { menu.hidden = true; addFromShelf(b.dataset.add); });
+}
 function addFromShelf(type) {
+  const there = S.machines.find(m => m.type === type);
+  if (there) { toast(`${CATALOG[type].name} steht schon auf dem Tisch`); focusOn(there); return; }
   if (S.machines.length >= MAX) { toast('Der Tisch ist voll. Nimm erst ein Gerät herunter.'); return; }
   const m = addMachine(type, null, null, true);
   toast(`${CATALOG[type].name} steht auf dem Tisch`);
@@ -772,9 +869,9 @@ function removeMachine(m) {
   m.g.leaving = performance.now();
   leaving.add(m);
   undo = { data: m.serialize(), i };
-  layout(); gl.shadowMap.needsUpdate = true;
+  layout(); syncShelf();
   if (view.focus === m) goHome();
-  toast(`${CATALOG[m.type].name} zurück ins Regal gestellt`, 'Rückgängig', () => { if (undo) { addMachine(undo.data.type, undo.data, undo.i, true); undo = null; } });
+  toast(`${CATALOG[m.type].name} zurück ins Regal gestellt`, 'Rückgängig', () => { if (undo && !S.machines.some(x => x.type === undo.data.type)) { [...leaving].filter(x => x.type === undo.data.type).forEach(x => { unmount(x); leaving.delete(x); }); addMachine(undo.data.type, undo.data, undo.i, true); undo = null; } });
   S.saveSoon(); updateHud();
 }
 function moveMachine(m, dir) {
@@ -802,6 +899,7 @@ function updateHud() {
     fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
   }
   document.body.classList.toggle('focused', !!m);
+  const sb = $('#sit'); sb.textContent = view.seat ? 'Aufstehen' : 'Hinsetzen'; sb.classList.toggle('on', !!view.seat);
 }
 fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
 fbar.querySelector('[data-a=left]').onclick = () => view.focus && moveMachine(view.focus, -1);
@@ -816,9 +914,9 @@ function updateZoomLabel() {
   fbar.querySelector('[data-a=zin]').disabled = view.zoom >= ZMAX - 0.001;
 }
 $('#home').onclick = goHome;
-$('#toShelf').onclick = goShelf;
-$('#addmenu').innerHTML = ORDER.map(t => `<button data-add="${t}"><b>${CATALOG[t].name}</b> ${CATALOG[t].sub}</button>`).join('');
-$('#addmenu').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { $('#addmenu').hidden = true; addFromShelf(b.dataset.add); });
+$('#toShelf').onclick = () => { if (view.seat) view.seat = null; goShelf(); };
+$('#sit').onclick = toggleSit;
+
 
 let toastT;
 function toast(msg, action, fn) {
@@ -858,7 +956,7 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefau
 $('#reset').onclick = () => {
   S.stop();
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
-  leaving.forEach(m => unmount(m)); leaving.clear();
+  leaving.forEach(m => unmount(m)); leaving.clear(); syncShelf();
   S.machines.length = 0;
   ['909', '303'].forEach(t => addMachine(t));
   S.setBpm(125); goHome();
@@ -874,7 +972,8 @@ master.value = S.state.master;
 const list = saved?.machines?.length ? saved.machines.slice(0, MAX) : [{ type: '909' }, { type: '303' }];
 for (const d of list) if (S.types[d.type]) addMachine(d.type, d.id ? d : null);
 resize();
+syncShelf();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { focusOn, goHome, goShelf, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { focusOn, goHome, goShelf, sit, standUp, seats, shelfItems, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
