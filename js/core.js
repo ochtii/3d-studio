@@ -25,7 +25,8 @@ S.ensureAudio = () => {
     comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 10;
     comp.attack.value = 0.002; comp.release.value = 0.12;
     S.haze = ctx.createBiquadFilter(); S.haze.type = 'lowpass'; S.haze.frequency.value = 20000; S.haze.Q.value = 0.5;
-    S.master.connect(S.haze); S.haze.connect(comp); comp.connect(ctx.destination);
+    // the finished mix (S.mixOut) is what the tape machine records; the haze only colours what you hear
+    S.master.connect(comp); comp.connect(S.haze); S.haze.connect(ctx.destination); S.mixOut = comp;
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     S.noiseBuf = buf;
@@ -206,5 +207,16 @@ S.save = () => {
 };
 let saveT;
 S.saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(S.save, 400); };
+// in-page confirmation dialog (the viewer's frame refuses window.confirm)
+S.confirm = (text, ok = 'OK', cancel = 'Abbrechen') => new Promise(res => {
+  const d = S.h(`<div class="dlg" role="dialog" aria-modal="true"><div class="dlgbox"><p></p><div class="dlgb"><button class="no"></button><button class="yes pri"></button></div></div></div>`);
+  d.querySelector('p').textContent = text; d.querySelector('.no').textContent = cancel; d.querySelector('.yes').textContent = ok;
+  const done = v => { d.remove(); document.body.classList.remove('modal'); removeEventListener('keydown', key, true); res(v); };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+  d.querySelector('.no').onclick = () => done(false); d.querySelector('.yes').onclick = () => done(true);
+  d.addEventListener('pointerdown', e => { if (e.target === d) done(false); });
+  addEventListener('keydown', key, true);
+  document.body.appendChild(d); document.body.classList.add('modal'); d.querySelector('.yes').focus();
+});
 S.load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
 })();

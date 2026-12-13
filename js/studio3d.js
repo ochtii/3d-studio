@@ -21,9 +21,11 @@ const CATALOG = {
   '606': { name: 'RX-606', sub: 'Drumbox', body: 0xb9b9b4, metal: 0.55 },
   '303': { name: 'BX-303', sub: 'Bass Line', body: 0xb8b8b5, metal: 0.55 },
 };
+CATALOG.tape = { name: 'TR-7 Bandmaschine', sub: 'Tonband', body: 0x2a2b2d, metal: 0.4 };
 CATALOG.mix = { name: 'MX-1604 Mischpult', sub: '16 Kanäle', body: 0x2a2e33, metal: 0.4 };
 const MDESK = { x: -2.95 * U, z: 1.05 * U, yaw: 0.42 };       // device desk: on the left, turned towards the console
 const MIXW = 2.6 * U;                                        // console desk in the middle
+const TDESK = { x: 3.0 * U, z: 1.2 * U, yaw: -0.42, w: 1.6 * U };   // tape recorder table, on the right
 
 // ---------------------------------------------------------------- renderers
 const stage = $('#stage');
@@ -214,6 +216,11 @@ deskG.updateMatrixWorld(true);
 const dw = (x, y, z) => deskG.localToWorld(new THREE.Vector3(x, y, z));
 // the console desk in the middle, where the old desk stood
 deskFrame(MIXW, scene);
+// the tape recorder table on the right, angled like the device desk
+const tapeG = new THREE.Group(); tapeG.position.set(TDESK.x, 0, TDESK.z); tapeG.rotation.y = TDESK.yaw; scene.add(tapeG);
+deskFrame(TDESK.w, tapeG);
+tapeG.updateMatrixWorld(true);
+const tw = (x, y, z) => tapeG.localToWorld(new THREE.Vector3(x, y, z));
 // studio monitors
 function monitor(x, rot) {
   const g = new THREE.Group(), body = std({ color: 0x1a1a1b, roughness: 0.55 }), cone = std({ color: 0x0c0c0c, roughness: 0.9 }), ring = std({ color: 0xb8b8b8, roughness: 0.3, metalness: 0.9 });
@@ -250,6 +257,7 @@ const solids = [
   [-MIXW / 2, MIXW / 2, -DESK.d / 2 - 200, DESK.d / 2],     // console desk
   [R.x1 - 700, R.x1, R.z0, R.z0 + 700],                       // plant
 ];
+for (let x = -TDESK.w / 2 + 0.4 * U; x <= TDESK.w / 2 - 0.39 * U; x += 0.4 * U) { const c = tw(x, 0, -0.05 * U), r = 0.42 * U; solids.push([c.x - r, c.x + r, c.z - r, c.z + r]); }
 // the angled device desk, approximated by squares along its length
 for (let x = -DESK.w / 2 + 0.4 * U; x <= DESK.w / 2 - 0.39 * U; x += 0.35 * U) { const c = dw(x, 0, -0.05 * U), r = 0.42 * U; solids.push([c.x - r, c.x + r, c.z - r, c.z + r]); }
 const FZ = R.z1;                                              // front wall
@@ -426,6 +434,17 @@ addSeat(sofaSeat.g, { id: 'sofa', name: 'Sofa', pos: sofaSeat.pos, yaw: 0, pitch
   key2.position.set(p.x, y - 260, p.z); key2.target.position.copy(dw(0, DESK.y, -100));
   key2.castShadow = true; key2.shadow.mapSize.set(1536, 1536); key2.shadow.camera.near = 300; key2.shadow.camera.far = 6000; key2.shadow.bias = -0.0003; key2.shadow.radius = 4;
   scene.add(key2, key2.target);
+}
+{ // pendant over the tape table
+  const y = R.h - 0.7 * U, p = tw(0, y, 0.05 * U);
+  box(8, R.h - y, 8, steel, p.x, (R.h + y) / 2, p.z, scene, false);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(80, 280, 260, 36, 1, true), std({ color: 0x8a1f14, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
+  shade.position.set(p.x, y - 130, p.z); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(60, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffe6bd })); bulb.position.set(p.x, y - 230, p.z); scene.add(bulb);
+  const key3 = new THREE.SpotLight(0xffe2b8, 3.0, 0, 0.8, 0.6, 0);
+  key3.position.set(p.x, y - 230, p.z); key3.target.position.copy(tw(0, DESK.y, -150));
+  key3.castShadow = true; key3.shadow.mapSize.set(1024, 1024); key3.shadow.camera.near = 300; key3.shadow.camera.far = 6000; key3.shadow.bias = -0.0003; key3.shadow.radius = 4;
+  scene.add(key3, key3.target);
 }
 scene.add(new THREE.HemisphereLight(0xffeedd, 0x2a1c12, 0.95));
 const fill = new THREE.PointLight(0xffd6a8, 0.9, 0, 0); fill.position.set(0, 2.3 * U, 3 * U); scene.add(fill);
@@ -715,6 +734,36 @@ function mountMixer() {
   el.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
   el.addEventListener('dblclick', e => { if (swallow) e.stopPropagation(); }, true);
 }
+// ---------------------------------------------------------------- tape recorder on the right table
+const TAPE = { type: 'tape', fixed: true, g: null };
+MIX.fixed = true;
+function catchFirstClick(el, obj) {         // a first click on a panel you are not standing at walks you there
+  let swallow = false;
+  el.addEventListener('pointerdown', e => { if (view.focus !== obj) { swallow = true; e.stopPropagation(); e.preventDefault(); focusOn(obj); } }, true);
+  el.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  el.addEventListener('dblclick', e => { if (swallow) e.stopPropagation(); }, true);
+}
+function mountTape() {
+  const el = document.createElement('div');
+  el.className = 'm3d';
+  el.appendChild(S.tape.render());
+  measure.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  measure.removeChild(el);
+  const group = new THREE.Group();
+  const obj = new CSS3DObject(el); obj.position.z = 1; group.add(obj);
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeMat); hole.position.z = 1; group.add(hole);
+  const Td = 300, body = new THREE.Mesh(new THREE.BoxGeometry(w + 16, h + 16, Td), std({ color: 0x2a2b2d, roughness: 0.5, metalness: 0.4 }));
+  body.position.z = -Td / 2; body.castShadow = body.receiveShadow = true; body.userData.machine = TAPE; group.add(body);
+  const t = 64 * Math.PI / 180, frontZ = DESK.d / 2 - 260;
+  const target = new THREE.Vector3(0, DESK.y + (h / 2) * Math.sin(t) + Td * Math.cos(t), frontZ - (h / 2) * Math.cos(t) + Td * Math.sin(t));
+  group.position.copy(target); group.rotation.set(-Math.PI / 2 + t, 0, 0); tapeG.add(group);
+  // little feet
+  for (const sx of [-1, 1]) box(80, 30, 80, steel, sx * (w / 2 - 60), DESK.y + 15, frontZ - 60, tapeG);
+  TAPE.g = { group, el, obj, hole, body, w, h, T: Td, tilt: t, target, rotX: group.rotation.x };
+  MIX.parts.push(body);
+  catchFirstClick(el, TAPE);
+}
 // cables: from every output of every device on the desk, over the back edge, along the floor, up into the console
 const cables = new THREE.Group(); scene.add(cables);
 const cableMats = {};
@@ -781,7 +830,7 @@ function poseFor(m, zoom = 1, pan = { x: 0, y: 0 }) {
 }
 
 // ---------------------------------------------------------------- camera / view state
-const HOME = { pos: new THREE.Vector3(-1.0 * U, EYE + 0.15 * U, 3.8 * U), yaw: 0.17, pitch: -0.3 };
+const HOME = { pos: new THREE.Vector3(0, EYE + 0.3 * U, 4.8 * U), yaw: 0, pitch: -0.3 };
 const SHELF = { pos: new THREE.Vector3(0, EYE, DESK.d / 2 + 1.0 * U), yaw: 0, pitch: -0.13 };
 const qFrom = (yaw, pitch) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 }, seat: null };
@@ -987,13 +1036,14 @@ let joyV = null;
 }
 const typing = e => e.target.matches('input,textarea,select,[role=slider],.knob');
 addEventListener('keydown', e => {
-  if (typing(e)) return;
+  if (typing(e) || document.body.classList.contains('modal')) return;
   if (MOVE[e.code] || TURN[e.code]) { e.preventDefault(); if (view.focus || view.anim) toFree(); keys.add(e.code); }
   else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
   else if (e.code === 'Escape') goHome();
   else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
   else if (e.code === 'KeyR') goShelf();
   else if (e.code === 'KeyM') focusOn(MIX);
+  else if (e.code === 'KeyT') focusOn(TAPE);
   else if (e.code === 'KeyC') toggleSit();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
   else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
@@ -1059,7 +1109,7 @@ function cullPanels() {
   camera.updateMatrixWorld();
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(pm);
-  for (const m of [...S.machines, MIX]) {
+  for (const m of [...S.machines, MIX, TAPE]) {
     const g = m.g; if (!g) continue;
     g.group.getWorldPosition(sph.center); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
     g.obj.visible = frustum.intersectsSphere(sph);
@@ -1102,16 +1152,17 @@ function moveMachine(m, dir) {
 // ---------------------------------------------------------------- HUD
 const dock = $('#dock'), fbar = $('#focusbar');
 function updateHud() {
-  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('');
+  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button><button data-tape class="${view.focus === TAPE ? 'on' : ''}"><kbd>T</kbd>Bandmaschine</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('');
   dock.querySelectorAll('[data-f]').forEach(b => b.onclick = () => focusOn(S.machines[+b.dataset.f]));
   dock.querySelector('[data-mix]').onclick = () => focusOn(MIX);
+  dock.querySelector('[data-tape]').onclick = () => focusOn(TAPE);
   const m = view.focus;
   fbar.hidden = !m;
   if (m) {
     fbar.querySelector('.nm').textContent = CATALOG[m.type].name;
     updateZoomLabel();
-    for (const a of ['mute', 'left', 'right']) fbar.querySelector(`[data-a=${a}]`).hidden = m === MIX;
-    if (m !== MIX) {
+    for (const a of ['mute', 'left', 'right']) fbar.querySelector(`[data-a=${a}]`).hidden = !!m.fixed;
+    if (!m.fixed) {
       fbar.querySelector('[data-a=mute]').classList.toggle('on', m.muted);
       fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
       fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
@@ -1120,9 +1171,9 @@ function updateHud() {
   document.body.classList.toggle('focused', !!m);
   const sb = $('#sit'); sb.textContent = view.seat ? 'Aufstehen' : 'Hinsetzen'; sb.classList.toggle('on', !!view.seat);
 }
-fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m || m === MIX) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
-fbar.querySelector('[data-a=left]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, -1);
-fbar.querySelector('[data-a=right]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, 1);
+fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m || m.fixed) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
+fbar.querySelector('[data-a=left]').onclick = () => view.focus && !view.focus.fixed && moveMachine(view.focus, -1);
+fbar.querySelector('[data-a=right]').onclick = () => view.focus && !view.focus.fixed && moveMachine(view.focus, 1);
 fbar.querySelector('[data-a=back]').onclick = goHome;
 fbar.querySelector('[data-a=zin]').onclick = () => zoomAnimated(view.zoom * 1.5);
 fbar.querySelector('[data-a=zout]').onclick = () => zoomAnimated(view.zoom / 1.5);
@@ -1131,12 +1182,12 @@ function updateZoomLabel() {
   fbar.querySelector('[data-a=zout]').disabled = view.zoom <= 1.001;
   fbar.querySelector('[data-a=zin]').disabled = view.zoom >= ZMAX - 0.001;
 }
-$('#home').onclick = goHome;
 $('#toShelf').onclick = () => { if (view.seat) view.seat = null; goShelf(); };
 $('#sit').onclick = toggleSit;
 
 
 let toastT;
+S.toast = (...a) => toast(...a);
 function toast(msg, action, fn) {
   const t = $('#toast');
   t.innerHTML = '';
@@ -1168,11 +1219,12 @@ const master = $('#master');
 master.oninput = () => S.setMaster(+master.value);
 S.on('master', v => { if (+master.value !== v) master.value = v; });
 document.addEventListener('keydown', e => {
-  if (e.code !== 'Space' || e.target.matches('input,textarea,select')) return;
+  if (e.code !== 'Space' || e.target.matches('input,textarea,select') || document.body.classList.contains('modal')) return;
   e.preventDefault(); if (!e.repeat) S.toggle();
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
-$('#reset').onclick = () => {
+$('#reset').onclick = async () => {
+  if (!(await S.confirm('Studio auf Werkseinstellung zurücksetzen? Alle Patterns, Regler und Mischpult-Einstellungen gehen verloren. Die Aufnahme auf dem Band bleibt erhalten.', 'Zurücksetzen'))) return;
   S.stop();
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
   S.machines.length = 0;
@@ -1191,6 +1243,7 @@ bpmVal.textContent = S.state.bpm;
 master.value = S.state.master;
 S.mixer.restore(saved?.mixer);
 mountMixer();
+mountTape();
 setupMachines(saved?.machines);
 { // restore the bong arrangement if it is a valid permutation
   const b = saved?.bongs, all = b && [b.desk, ...(b.shelf || [])];
@@ -1201,4 +1254,4 @@ resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { MIX, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
