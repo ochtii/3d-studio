@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Retro Studio</title>
-<meta name="claude:search" content="Ein virtuelles Studio im Browser mit klassischen Drum-Machines und Bass-Synthesizer im Stil der 80er. Man stellt Geräte aus dem Regal auf den Studiotisch, programmiert 16-Step-Patterns, dreht an Reglern und spielt alles synchron ab. Silberne und schwarze Gehäuse mit Drehknöpfen, LEDs und Step-Tasten, auf einem Holztisch. Drum Machine, Groovebox, Acid-Bassline, Step-Sequencer.">
+<meta name="claude:search" content="Ein begehbares 3D-Tonstudio im Browser aus der Ich-Perspektive: Man steht vor einem Holztisch mit klassischen 80er-Drum-Machines und einem Acid-Bass-Synthesizer, schaut sich im Raum um und tritt an die Geräte heran, um sie zu spielen. Geräte holt man aus einem Wandregal auf den Tisch, programmiert 16-Step-Patterns und dreht an Reglern, alles läuft synchron. Abendliches Studio mit Studiomonitoren, Akustikschaum, Hängelampe und Fenster zur Stadt. Drum Machine, Groovebox, Step-Sequencer, virtuelles Studio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo+Narrow:wght@500;700&family=Archivo:ital,wght@0,500;0,700;1,800&family=Comfortaa:wght@700&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/studio.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
-<body>
-<header class="top">
+<body class="room">
+<div id="stage"></div>
+<div id="measure" aria-hidden="true"></div>
+
+<header class="hud top">
   <h1>Retro Studio</h1>
   <div class="transport">
     <button id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" class="ip"><path d="M7 4l13 8-13 8z"/></svg><svg viewBox="0 0 24 24" class="is"><rect x="5" y="5" width="14" height="14"/></svg><span class="lbl">Play</span></button>
@@ -24,28 +28,36 @@
     </div>
     <label class="mvol">Master <input type="range" id="master" min="0" max="1" step="0.01" value="0.8"></label>
   </div>
-  <button id="reset" class="ghost">Zurücksetzen</button>
+  <div class="views">
+    <button id="home" class="ghost">Zurücktreten</button>
+    <button id="toShelf" class="ghost">Zum Regal</button>
+    <button id="reset" class="ghost">Zurücksetzen</button>
+  </div>
 </header>
 
-<section class="shelfwrap" aria-label="Geräte-Regal">
-  <div class="shelfhead"><h2>Regal</h2><p>Stell dir Geräte auf den Tisch. Du kannst jedes Gerät auch mehrfach nehmen. Alle laufen synchron zum Master-Tempo.</p></div>
-  <div id="shelf" class="shelf"></div>
-</section>
+<div class="hud focusbar" id="focusbar" hidden>
+  <span class="nm"></span>
+  <button data-a="mute">Mute</button>
+  <button data-a="left" aria-label="Nach links stellen">◀</button>
+  <button data-a="right" aria-label="Nach rechts stellen">▶</button>
+  <button data-a="del">Ins Regal</button>
+  <button data-a="back" class="pri">Zurücktreten</button>
+</div>
 
-<main id="desk" class="desk">
-  <div id="empty" class="empty" hidden>Der Tisch ist leer. Nimm dir oben ein Gerät aus dem Regal.</div>
-</main>
-
-<footer class="help">
-  <p><b>Bedienung:</b> Regler mit der Maus hoch- und runterziehen (Shift für feine Schritte), Doppelklick setzt zurück. Leertaste startet und stoppt. Am Instrument-Wahlschalter oder an den Beschriftungen wählst du die Spur, mit den 16 Step-Tasten setzt du die Schläge. Beim BX-303 wählst du unten einen Step und spielst dann den Ton auf der Tastatur ein. Accent, Slide, Down und Up gelten für den gewählten Step.</p>
-  <p class="fine">Eine Hommage an die klassischen Analog-Rhythmusmaschinen. Alle Klänge werden live im Browser synthetisiert, ohne Samples. Deine Patterns werden in diesem Browser gespeichert.</p>
-</footer>
+<nav class="hud dock" id="dock" aria-label="Geräte auf dem Tisch"></nav>
+<div class="hud addmenu" id="addmenu" hidden></div>
+<p class="hud hint">Ziehen: umsehen · WASD oder Mausrad: gehen · Gerät anklicken: hintreten · Klick ins Regal: Gerät aufstellen · Esc: zurück · Leertaste: Play</p>
+<div id="tip" class="tip" hidden></div>
 <div id="toast" class="toast" role="status"></div>
+<div id="loading" class="loading">Studio wird aufgebaut …</div>
 
 <script src="js/core.js"></script>
 <script src="js/voices.js"></script>
 <script src="js/drums.js"></script>
 <script src="js/bass303.js"></script>
-<script src="js/app.js"></script>
+<script type="module" src="js/studio3d.js"></script>
+<script>
+  setTimeout(() => { const l = document.getElementById('loading'); if (l) l.textContent = 'Das 3D-Studio lädt nicht. Prüfe die Internetverbindung (three.js kommt von cdn.jsdelivr.net) und ob WebGL aktiv ist.'; }, 15000);
+</script>
 </body>
 </html>
