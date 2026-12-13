@@ -32,7 +32,7 @@ S.ensureAudio = () => {
   if (S.ctx.state === 'suspended') S.ctx.resume();
   return S.ctx;
 };
-S.setMaster = v => { S.state.master = v; if (S.master) S.master.gain.setTargetAtTime(v, S.ctx.currentTime, 0.02); S.saveSoon(); };
+S.setMaster = v => { S.state.master = v; if (S.master) S.master.gain.setTargetAtTime(v, S.ctx.currentTime, 0.02); S.emit('master', v); S.saveSoon(); };
 
 // ---------- Clock (look-ahead scheduler, 16th notes) ----------
 const clock = S.clock = { playing: false, step: 0, next: 0, timer: 0 };
@@ -154,15 +154,17 @@ class Machine {
     this.muted = !!saved?.muted;
     this.shuffle = saved?.shuffle ?? 0;
   }
-  get out() {
-    if (!this._out) { this._out = S.ctx.createGain(); this._out.gain.value = this.gainVal(); this._out.connect(S.master); }
-    return this._out;
+  // each output of the device (drum machines have individual outs) is cabled to its mixer channel
+  outFor(stem = 'main') {
+    const o = this._outs ||= {};
+    if (!o[stem]) { const g = o[stem] = S.ctx.createGain(); g.gain.value = this.gainVal(); g.connect(S.mixer ? S.mixer.input(this.type, stem) : S.master); }
+    return o[stem];
   }
+  get out() { return this.outFor('main'); }
   gainVal() { return this.muted ? 0 : this.volume * this.volume; }
-  applyVol() { if (this._out) this._out.gain.setTargetAtTime(this.gainVal(), S.ctx.currentTime, 0.015); }
+  applyVol() { for (const g of Object.values(this._outs || {})) g.gain.setTargetAtTime(this.gainVal(), S.ctx.currentTime, 0.015); }
   destroy() {
-    const o = this._out;
-    if (o) { o.gain.setTargetAtTime(0, S.ctx.currentTime, 0.02); setTimeout(() => o.disconnect(), 400); }
+    for (const o of Object.values(this._outs || {})) { o.gain.setTargetAtTime(0, S.ctx.currentTime, 0.02); setTimeout(() => o.disconnect(), 400); }
   }
   swingT(ls, t, d) { return ls % 2 ? t + d * this.shuffle * 0.5 : t; }
   base() { return { type: this.type, id: this.id, volume: this.volume, muted: this.muted, shuffle: this.shuffle }; }
@@ -199,7 +201,7 @@ S.noteBars = () => `<div class="nbars">
 // ---------- Persistence ----------
 const KEY = 'retro-studio-v1';
 S.save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify({ bpm: S.state.bpm, master: S.state.master, machines: S.machines.map(m => m.serialize()) })); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ bpm: S.state.bpm, master: S.state.master, machines: S.machines.map(m => m.serialize()), mixer: S.mixer?.serialize() })); } catch (e) { /* storage unavailable */ }
 };
 let saveT;
 S.saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(S.save, 400); };

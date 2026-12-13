@@ -68,7 +68,7 @@ const sq = v => v * v;
 
 // ---------- RX-808 ----------
 V.k808 = (m, tr, t, acc) => {
-  const p = m.p, out = m.out, sw = m.extra.sw;
+  const p = m.p, out = m.outFor(S.STEM[tr] || 'main'), sw = m.extra.sw;
   const A = 1 + (acc ? p.AC * 0.9 : 0);
   const L = k => sq(p[k]) * A;
   switch (tr) {
@@ -143,7 +143,7 @@ V.k808 = (m, tr, t, acc) => {
 
 // ---------- RX-909 ----------
 V.k909 = (m, tr, t, acc) => {
-  const p = m.p, out = m.out;
+  const p = m.p, out = m.outFor(S.STEM[tr] || 'main');
   const A = 1 + acc * p.TA * 0.6;
   const L = k => sq(p[k]) * A;
   switch (tr) {
@@ -213,7 +213,7 @@ V.k909 = (m, tr, t, acc) => {
 
 // ---------- RX-606 ----------
 V.k606 = (m, tr, t, acc) => {
-  const p = m.p, out = m.out;
+  const p = m.p, out = m.outFor(S.STEM[tr] || 'main');
   const A = 1 + (acc ? p.lvAC * 0.9 : 0);
   const L = k => sq(p[k]) * A;
   switch (tr) {

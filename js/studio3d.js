@@ -23,6 +23,9 @@ const CATALOG = {
   '303': { name: 'BX-303', sub: 'Bass Line', body: 0xb8b8b5, metal: 0.55 },
 };
 const ORDER = ['808', '909', '606', '303'];
+CATALOG.mix = { name: 'MX-1604 Mischpult', sub: '16 Kanäle', body: 0x2a2e33, metal: 0.4 };
+const MDESK = { x: -2.95 * U, z: 1.05 * U, yaw: 0.42 };       // device desk: on the left, turned towards the console
+const MIXW = 2.6 * U;                                        // console desk in the middle
 
 // ---------------------------------------------------------------- renderers
 const stage = $('#stage');
@@ -236,14 +239,23 @@ for (const [x, y, w, h] of [[-2.35 * U, 1.75 * U, 1.1 * U, 1.3 * U], [2.35 * U, 
   const m = box(w, h, 70, foamMat, x, y, R.z0 + 35, scene, false);
   m.material = foamMat; foamMat.map.repeat.set(1, 1);
 }
-// desk
+// desks
 const wood = std({ map: woodTex, roughness: 0.55, metalness: 0.05 });
 const steel = std({ color: 0x1b1b1d, roughness: 0.4, metalness: 0.7 });
-box(DESK.w, 80, DESK.d, wood, 0, DESK.y - 40, 0);
-for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(90, DESK.y - 80, 90, steel, sx * (DESK.w / 2 - 140), (DESK.y - 80) / 2, sz * (DESK.d / 2 - 140));
-box(DESK.w - 300, 500, 30, steel, 0, DESK.y - 330, -DESK.d / 2 + 160);
-box(RISER.w, RISER.h, RISER.z1 - RISER.z0, wood, 0, DESK.y + RISER.h / 2, (RISER.z0 + RISER.z1) / 2);
-for (const sx of [-1, 1]) box(60, RISER.h + 20, RISER.z1 - RISER.z0 + 20, steel, sx * (RISER.w / 2 + 30), DESK.y + RISER.h / 2, (RISER.z0 + RISER.z1) / 2);
+function deskFrame(w, parent) {
+  box(w, 80, DESK.d, wood, 0, DESK.y - 40, 0, parent);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(90, DESK.y - 80, 90, steel, sx * (w / 2 - 140), (DESK.y - 80) / 2, sz * (DESK.d / 2 - 140), parent);
+  box(w - 300, 500, 30, steel, 0, DESK.y - 330, -DESK.d / 2 + 160, parent);
+}
+// the device desk with its riser, on the left and angled; machines are children of this group
+const deskG = new THREE.Group(); deskG.position.set(MDESK.x, 0, MDESK.z); deskG.rotation.y = MDESK.yaw; scene.add(deskG);
+deskFrame(DESK.w, deskG);
+box(RISER.w, RISER.h, RISER.z1 - RISER.z0, wood, 0, DESK.y + RISER.h / 2, (RISER.z0 + RISER.z1) / 2, deskG);
+for (const sx of [-1, 1]) box(60, RISER.h + 20, RISER.z1 - RISER.z0 + 20, steel, sx * (RISER.w / 2 + 30), DESK.y + RISER.h / 2, (RISER.z0 + RISER.z1) / 2, deskG);
+deskG.updateMatrixWorld(true);
+const dw = (x, y, z) => deskG.localToWorld(new THREE.Vector3(x, y, z));
+// the console desk in the middle, where the old desk stood
+deskFrame(MIXW, scene);
 // studio monitors
 function monitor(x, rot) {
   const g = new THREE.Group(), body = std({ color: 0x1a1a1b, roughness: 0.55 }), cone = std({ color: 0x0c0c0c, roughness: 0.9 }), ring = std({ color: 0xb8b8b8, roughness: 0.3, metalness: 0.9 });
@@ -258,7 +270,7 @@ function monitor(x, rot) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(g);
 }
-monitor(-(DESK.w / 2 - 290), 0.32); monitor(DESK.w / 2 - 290, -0.32);
+monitor(-(MIXW / 2 - 290), 0.32); monitor(MIXW / 2 - 290, -0.32);
 // plant in the corner
 {
   const g = new THREE.Group();
@@ -277,9 +289,11 @@ monitor(-(DESK.w / 2 - 290), 0.32); monitor(DESK.w / 2 - 290, -0.32);
 // ---- the rest of the room: sofa corner, records, door, lamp, neon
 // solids: floor footprints [x0, x1, z0, z1] the player cannot walk through
 const solids = [
-  [-DESK.w / 2, DESK.w / 2, -DESK.d / 2 - 200, DESK.d / 2],
+  [-MIXW / 2, MIXW / 2, -DESK.d / 2 - 200, DESK.d / 2],     // console desk
   [R.x1 - 700, R.x1, R.z0, R.z0 + 700],                       // plant
 ];
+// the angled device desk, approximated by squares along its length
+for (let x = -DESK.w / 2 + 0.4 * U; x <= DESK.w / 2 - 0.39 * U; x += 0.35 * U) { const c = dw(x, 0, -0.05 * U), r = 0.42 * U; solids.push([c.x - r, c.x + r, c.z - r, c.z + r]); }
 const FZ = R.z1;                                              // front wall
 let sofaSeat = null;
 const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color: 0x35605b, roughness: 0.95 });
@@ -378,7 +392,7 @@ function addSeat(group, seat) {
   seats.push(seat);
 }
 const CHAIR_Z = DESK.d / 2 + 0.5 * U;
-{ // office chair at the desk, facing the desk
+function officeChair(x, z, rot, seat) {
   const g = new THREE.Group(), cloth = std({ color: 0x232527, roughness: 0.9 }), chrome = std({ color: 0x9a9a9a, metalness: 0.9, roughness: 0.3 });
   for (let i = 0; i < 5; i++) {
     const leg = box(330, 34, 60, chrome, 0, 70, 0, g); leg.geometry.translate(165, 0, 0); leg.rotation.y = i * Math.PI * 2 / 5;
@@ -389,9 +403,14 @@ const CHAIR_Z = DESK.d / 2 + 0.5 * U;
   const back = box(520, 620, 80, cloth, 0, 0.48 * U + 380, 300, g); back.rotation.x = -0.12;
   box(40, 220, 40, chrome, 0, 0.48 * U + 100, 290, g);
   for (const sx of [-1, 1]) { box(40, 180, 40, chrome, sx * 300, 0.48 * U + 120, 40, g); box(80, 30, 300, cloth, sx * 300, 0.48 * U + 215, 40, g); }
-  g.position.set(0, 0, CHAIR_Z); g.rotation.y = 0.12; scene.add(g);
-  solids.push([-0.32 * U, 0.32 * U, CHAIR_Z - 0.32 * U, CHAIR_Z + 0.32 * U]);
-  addSeat(g, { id: 'chair', name: 'Bürostuhl', pos: new THREE.Vector3(0, 1.2 * U, CHAIR_Z + 0.06 * U), yaw: 0, pitch: -0.62, stand: new THREE.Vector3(0, EYE, CHAIR_Z + 0.85 * U) });
+  g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+  solids.push([x - 0.32 * U, x + 0.32 * U, z - 0.32 * U, z + 0.32 * U]);
+  addSeat(g, seat);
+}
+officeChair(0, CHAIR_Z, 0.12, { id: 'chair', name: 'Stuhl am Mischpult', pos: new THREE.Vector3(0, 1.2 * U, CHAIR_Z + 0.06 * U), yaw: 0, pitch: -0.45, stand: new THREE.Vector3(0, EYE, CHAIR_Z + 0.85 * U) });
+{
+  const c = dw(0, 0, CHAIR_Z);
+  officeChair(c.x, c.z, MDESK.yaw - 0.1, { id: 'chair2', name: 'Stuhl an den Geräten', pos: dw(0, 1.2 * U, CHAIR_Z + 0.06 * U), yaw: MDESK.yaw, pitch: -0.45, stand: dw(0, EYE, CHAIR_Z + 0.85 * U) });
 }
 { // armchair by the record shelf, facing into the room
   const g = new THREE.Group(), leather = std({ color: 0x7a3b1e, roughness: 0.55 });
@@ -439,6 +458,17 @@ addSeat(sofaSeat.g, { id: 'sofa', name: 'Sofa', pos: sofaSeat.pos, yaw: 0, pitch
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 300; key.shadow.camera.far = 6000; key.shadow.bias = -0.0003; key.shadow.radius = 4;
   scene.add(key, key.target);
 }
+{ // pendant over the device desk
+  const y = R.h - 0.62 * U, p = dw(0, y, 0.1 * U);
+  box(8, R.h - y, 8, steel, p.x, (R.h + y) / 2, p.z, scene, false);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(90, 330, 300, 40, 1, true), std({ color: 0x141414, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
+  shade.position.set(p.x, y - 150, p.z); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(70, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe6bd })); bulb.position.set(p.x, y - 260, p.z); scene.add(bulb);
+  const key2 = new THREE.SpotLight(0xffe2b8, 3.2, 0, 0.78, 0.6, 0);
+  key2.position.set(p.x, y - 260, p.z); key2.target.position.copy(dw(0, DESK.y, -100));
+  key2.castShadow = true; key2.shadow.mapSize.set(1536, 1536); key2.shadow.camera.near = 300; key2.shadow.camera.far = 6000; key2.shadow.bias = -0.0003; key2.shadow.radius = 4;
+  scene.add(key2, key2.target);
+}
 scene.add(new THREE.HemisphereLight(0xffeedd, 0x2a1c12, 0.95));
 const fill = new THREE.PointLight(0xffd6a8, 0.9, 0, 0); fill.position.set(0, 2.3 * U, 3 * U); scene.add(fill);
 // wall shelf ("Regal") with device boxes
@@ -476,7 +506,7 @@ function mount(m, dropIn) {
   const body = new THREE.Mesh(new THREE.BoxGeometry(w + 10, h + 10, T), std({ color: c.body, roughness: 0.45, metalness: c.metal }));
   body.position.z = -T / 2; body.castShadow = body.receiveShadow = true; body.userData.machine = m;
   group.add(body);
-  scene.add(group);
+  deskG.add(group);
   m.g = { group, el, obj, hole, body, w, h, T, tilt: 0, target: new THREE.Vector3(), drop: dropIn };
   el.classList.toggle('muted', m.muted);
   // a first click on a machine you are not standing at walks you there instead of pressing something
@@ -486,7 +516,7 @@ function mount(m, dropIn) {
   el.addEventListener('dblclick', e => { if (swallow) e.stopPropagation(); }, true);
 }
 function unmount(m) {
-  scene.remove(m.g.group);
+  m.g.group.removeFromParent();
   m.g.el.remove();                       // CSS3DObject only cleans up when removed directly, not via its parent
   m.g.body.geometry.dispose(); m.g.body.material.dispose(); m.g.hole.geometry.dispose();
 }
@@ -507,12 +537,109 @@ function layout() {
       m.g.target.set(x + w / 2, r.baseY + (h / 2) * Math.sin(t) + T * Math.cos(t), r.frontZ - (h / 2) * Math.cos(t) + T * Math.sin(t));
       if (m.g.drop) {
         const from = shelfItems.find(o => o.userData.shelf === m.type).position;
-        m.g.group.position.copy(from).add(new THREE.Vector3(0, 0, 160)); m.g.group.scale.setScalar(0.4); m.g.group.rotation.set(0, 0, 0); m.g.drop = false;
+        m.g.group.position.copy(deskG.worldToLocal(from.clone().add(new THREE.Vector3(0, 0, 160)))); m.g.group.scale.setScalar(0.4); m.g.group.rotation.set(0, 0, 0); m.g.drop = false;
       } else if (m.g.group.position.lengthSq() === 0) { m.g.group.position.copy(m.g.target); m.g.group.rotation.set(m.g.rotX, 0, 0); }
       x += w + gap;
     }
   }
+  S.mixer.setConnected(ms.map(m => m.type));
+  rebuildCables();
   dirty = true;
+}
+// ---------------------------------------------------------------- mixing console
+const MIX = { type: 'mix', parts: [], g: null, jx: [] };
+const MIX_TILT = 13 * Math.PI / 180;
+const bridgeTex = tex(1024, 128, (g, w, h) => {
+  g.fillStyle = '#2b2f34'; g.fillRect(0, 0, w, h); grain(g, w, h, 6);
+  g.fillStyle = '#ff7a2a'; g.font = '30px Michroma, sans-serif'; g.textBaseline = 'middle'; g.fillText('RETROLAB', 40, h / 2);
+  g.fillStyle = '#e9e5dc'; g.font = '22px Michroma, sans-serif'; g.fillText('MX-1604', 270, h / 2 + 2);
+  // two analog VU meters on the bridge
+  for (const [x, l] of [[w - 330, 'L'], [w - 170, 'R']]) {
+    g.fillStyle = '#111'; g.fillRect(x - 4, 16, 148, 96);
+    const gr = g.createLinearGradient(0, 20, 0, 108); gr.addColorStop(0, '#fbe7b0'); gr.addColorStop(1, '#e8c77a');
+    g.fillStyle = gr; g.fillRect(x, 20, 140, 88);
+    g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); g.arc(x + 70, 118, 70, Math.PI * 1.22, Math.PI * 1.78); g.stroke();
+    g.strokeStyle = '#c02a1a'; g.lineWidth = 4; g.beginPath(); g.arc(x + 70, 118, 70, Math.PI * 1.62, Math.PI * 1.78); g.stroke();
+    g.fillStyle = '#222'; g.font = '700 14px Archivo, sans-serif'; g.fillText('VU', x + 8, 98); g.fillText(l, x + 122, 98);
+    g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 70, 112); g.lineTo(x + 40, 44); g.stroke();
+  }
+});
+function mountMixer() {
+  const el = document.createElement('div');
+  el.className = 'm3d';
+  el.appendChild(S.mixer.render());
+  measure.appendChild(el);
+  const SC = 1.3;                                // the console is drawn a bit larger than 1 px = 1 unit
+  const w0 = el.offsetWidth, h0 = el.offsetHeight, r0 = el.getBoundingClientRect(), w = w0 * SC, h = h0 * SC;
+  MIX.jx = [...el.querySelectorAll('.strip')].map(st => { const r = st.getBoundingClientRect(); return (r.left + r.width / 2 - r0.left - w0 / 2) * SC; });
+  measure.removeChild(el);
+  const group = new THREE.Group();
+  const obj = new CSS3DObject(el); obj.position.z = 2; obj.scale.setScalar(SC); group.add(obj);
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeMat); hole.position.z = 2; group.add(hole);
+  const t = MIX_TILT, frontZ = DESK.d / 2 - 260, frontH = 70;
+  const target = new THREE.Vector3(0, DESK.y + frontH + (h / 2) * Math.sin(t), frontZ - (h / 2) * Math.cos(t));
+  group.position.copy(target); group.rotation.set(-Math.PI / 2 + t, 0, 0); scene.add(group);
+  // body: the side profile, extruded over the full width
+  const backZ = frontZ - h * Math.cos(t), backH = frontH + h * Math.sin(t), W = w + 50;
+  const sh = new THREE.Shape();
+  sh.moveTo(frontZ + 14, 0); sh.lineTo(frontZ + 14, frontH - 10); sh.lineTo(frontZ, frontH); sh.lineTo(backZ, backH); sh.lineTo(backZ - 20, backH); sh.lineTo(backZ - 20, 0); sh.closePath();
+  const metal = std({ color: 0x2a2e33, roughness: 0.45, metalness: 0.5 });
+  const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }), metal);
+  wedge.rotation.y = -Math.PI / 2; wedge.position.set(W / 2, DESK.y, 0);
+  // side cheeks in wood, like a classic console
+  const cheeks = [-1, 1].map(sx => {
+    const c = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 40, bevelEnabled: false }), wood);
+    c.rotation.y = -Math.PI / 2; c.position.set(sx < 0 ? -W / 2 : W / 2 + 40, DESK.y, 0); c.scale.set(1, 1.04, 1); return c;
+  });
+  // padded arm rest
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, W + 80, 24), std({ color: 0x1c1a19, roughness: 0.8 }));
+  pad.rotation.z = Math.PI / 2; pad.position.set(0, DESK.y + 62, frontZ + 90);
+  // meter bridge behind the work surface
+  const bh = backH + 230, bd = 110, side = std({ color: 0x23262a, roughness: 0.5, metalness: 0.4 });
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(W + 80, bh, bd), side);
+  bridge.position.set(0, DESK.y + bh / 2, backZ - 20 - bd / 2);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(W + 60, 210), std({ map: bridgeTex, roughness: 0.5 }));
+  plate.position.set(0, DESK.y + bh - 112, backZ - 20 + 1); scene.add(plate);
+  for (const o of [wedge, ...cheeks, pad, bridge]) { o.castShadow = o.receiveShadow = true; o.userData.machine = MIX; scene.add(o); MIX.parts.push(o); }
+  MIX.g = { group, el, obj, hole, body: wedge, w, h, T: 0, tilt: t, target, rotX: group.rotation.x, jackZ: bridge.position.z - bd / 2 - 2 };
+  // a first click on the console when you are not at it walks you there
+  let swallow = false;
+  el.addEventListener('pointerdown', e => { if (view.focus !== MIX) { swallow = true; e.stopPropagation(); e.preventDefault(); focusOn(MIX); } }, true);
+  el.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  el.addEventListener('dblclick', e => { if (swallow) e.stopPropagation(); }, true);
+}
+// cables: from every output of every device on the desk, over the back edge, along the floor, up into the console
+const cables = new THREE.Group(); scene.add(cables);
+const cableMats = {};
+const cableMat = c => cableMats[c] ||= std({ color: new THREE.Color(c), roughness: 0.55 });
+function rebuildCables() {
+  for (const c of [...cables.children]) { c.geometry.dispose(); cables.remove(c); }
+  if (!MIX.g) return;
+  const back = -DESK.d / 2, mx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  let lane = 0;
+  for (const m of S.machines) {
+    const g = m.g; if (!g) continue;
+    mx.compose(g.target, q.setFromEuler(new THREE.Euler(g.rotX, 0, 0)), one);
+    S.mixer.channelsOf(m.type).forEach((ch, k, all) => {
+      const off = (k - (all.length - 1) / 2) * 34, ln = lane++;
+      const jack = new THREE.Vector3(g.w / 2 - 90 - k * 46, g.h / 2, -g.T / 2).applyMatrix4(mx);   // sockets on the back edge, right side
+      const jx = MIX.jx[ch.i], fz = back - 90 - ln * 14;
+      const pts = [
+        dw(jack.x, jack.y, jack.z), dw(jack.x, jack.y - 20, jack.z - 110),
+        dw(jack.x + off, DESK.y + 10, back - 50), dw(jack.x + off, DESK.y - 160, back - 120),
+        dw(jack.x + off, 14, back - 170 - ln * 10), dw(DESK.w / 2 - 200, 14, back - 170 - ln * 10),
+        new THREE.Vector3(-MIXW / 2 - 200 + ln * 6, 14, fz), new THREE.Vector3(jx + off * 0.3, 14, fz),
+        new THREE.Vector3(jx + off * 0.3, DESK.y - 160, back - 60), new THREE.Vector3(jx, DESK.y + 20, back + 60),
+        new THREE.Vector3(jx, DESK.y + 22, MIX.g.jackZ - 140), new THREE.Vector3(jx, DESK.y + 120, MIX.g.jackZ - 30),
+        new THREE.Vector3(jx, DESK.y + 130, MIX.g.jackZ),
+      ];
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 220, 9, 6, false), cableMat(S.mixer.stemColor[ch.stem]));
+      tube.receiveShadow = true;
+      cables.add(tube);
+    });
+  }
+  gl.shadowMap.needsUpdate = true; dirty = true;
 }
 // camera pose that looks straight down onto a machine's panel and fits it on screen
 function frame(m) {
@@ -530,12 +657,14 @@ function clampPan(m, z, pan) {
   return pan;
 }
 function poseFor(m, zoom = 1, pan = { x: 0, y: 0 }) {
-  const { w, h, tilt, target } = m.g;
-  const n = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt));
-  const up = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt));
-  const c = target.clone().add(n.clone().multiplyScalar(1)).add(new THREE.Vector3(pan.x, 0, 0)).add(up.clone().multiplyScalar(pan.y));
+  const { tilt, target } = m.g, par = m.g.group.parent || scene;
+  par.updateMatrixWorld();
+  const pq = par.getWorldQuaternion(new THREE.Quaternion());
+  const n = new THREE.Vector3(0, Math.cos(tilt), Math.sin(tilt)).applyQuaternion(pq);
+  const up = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt)).applyQuaternion(pq);
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(pq);
+  const c = par.localToWorld(target.clone()).add(n).add(right.multiplyScalar(pan.x)).add(up.clone().multiplyScalar(pan.y));
   const vw = innerWidth, vh = innerHeight, fr = frame(m), vf = fr.vf, d = fr.d / zoom;
-  void w; void h;
   // shift the view so the panel sits in the free band between the HUD bars
   const topH = vw > 820 ? 64 : 104, botH = vw > 820 ? 86 : 110;
   c.add(up.clone().multiplyScalar(((topH - botH) / 2) / vh * 2 * Math.tan(vf) * d));
@@ -545,7 +674,7 @@ function poseFor(m, zoom = 1, pan = { x: 0, y: 0 }) {
 }
 
 // ---------------------------------------------------------------- camera / view state
-const HOME = { pos: new THREE.Vector3(0, EYE + 0.05 * U, DESK.d / 2 + 1.05 * U), yaw: 0, pitch: -0.5 };
+const HOME = { pos: new THREE.Vector3(-1.0 * U, EYE + 0.15 * U, 3.8 * U), yaw: 0.17, pitch: -0.3 };
 const SHELF = { pos: new THREE.Vector3(0, EYE, DESK.d / 2 + 1.0 * U), yaw: 0, pitch: -0.13 };
 const qFrom = (yaw, pitch) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 }, seat: null };
@@ -612,7 +741,7 @@ let drag = null, hover = null;
 function pick(e) {
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects([...shelfItems.filter(o => o.visible), ...seatMeshes, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
+  const hits = ray.intersectObjects([...shelfItems.filter(o => o.visible), ...seatMeshes, ...MIX.parts, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
   return hits[0]?.object || null;
 }
 function setHover(o, e) {
@@ -757,6 +886,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Escape') goHome();
   else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
   else if (e.code === 'KeyR') goShelf();
+  else if (e.code === 'KeyM') focusOn(MIX);
   else if (e.code === 'KeyC') toggleSit();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
   else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
@@ -790,6 +920,8 @@ function loop(now) {
     g.group.position.lerp(g.target, k);
     g.group.scale.multiplyScalar(1 - k * 0.55);
     g.group.rotation.x += (0 - g.group.rotation.x) * k;
+    g.group.rotation.y += (0 - g.group.rotation.y) * k;
+    g.group.rotation.z += (0 - g.group.rotation.z) * k;
     dirty = true; gl.shadowMap.needsUpdate = true;
     if (now - g.leaving > 900) { unmount(m); leaving.delete(m); syncShelf(); }
   }
@@ -816,9 +948,9 @@ function cullPanels() {
   camera.updateMatrixWorld();
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(pm);
-  for (const m of [...S.machines, ...leaving]) {
+  for (const m of [...S.machines, ...leaving, MIX]) {
     const g = m.g; if (!g) continue;
-    sph.center.copy(g.group.position); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
+    g.group.getWorldPosition(sph.center); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
     g.obj.visible = frustum.intersectsSphere(sph);
   }
 }
@@ -865,6 +997,7 @@ function removeMachine(m) {
   // fly back to its place on the shelf, shrinking, then disappear
   const box = shelfItems.find(o => o.userData.shelf === m.type);
   m.g.el.style.pointerEvents = 'none';
+  scene.attach(m.g.group);                     // keep its place in the world, leave the angled desk
   m.g.target.copy(box.position).add(new THREE.Vector3(0, 0, 160));
   m.g.leaving = performance.now();
   leaving.add(m);
@@ -885,26 +1018,30 @@ function moveMachine(m, dir) {
 // ---------------------------------------------------------------- HUD
 const dock = $('#dock'), fbar = $('#focusbar');
 function updateHud() {
-  dock.innerHTML = S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
+  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
     + `<button class="addb" data-addmenu aria-expanded="false">+ Gerät</button>`;
   dock.querySelectorAll('[data-f]').forEach(b => b.onclick = () => focusOn(S.machines[+b.dataset.f]));
+  dock.querySelector('[data-mix]').onclick = () => focusOn(MIX);
   dock.querySelector('[data-addmenu]').onclick = e => { const mn = $('#addmenu'); mn.hidden = !mn.hidden; e.currentTarget.setAttribute('aria-expanded', !mn.hidden); };
   const m = view.focus;
   fbar.hidden = !m;
   if (m) {
     fbar.querySelector('.nm').textContent = CATALOG[m.type].name;
     updateZoomLabel();
-    fbar.querySelector('[data-a=mute]').classList.toggle('on', m.muted);
-    fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
-    fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
+    for (const a of ['mute', 'left', 'right', 'del']) fbar.querySelector(`[data-a=${a}]`).hidden = m === MIX;
+    if (m !== MIX) {
+      fbar.querySelector('[data-a=mute]').classList.toggle('on', m.muted);
+      fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
+      fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
+    }
   }
   document.body.classList.toggle('focused', !!m);
   const sb = $('#sit'); sb.textContent = view.seat ? 'Aufstehen' : 'Hinsetzen'; sb.classList.toggle('on', !!view.seat);
 }
-fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
-fbar.querySelector('[data-a=left]').onclick = () => view.focus && moveMachine(view.focus, -1);
-fbar.querySelector('[data-a=right]').onclick = () => view.focus && moveMachine(view.focus, 1);
-fbar.querySelector('[data-a=del]').onclick = () => view.focus && removeMachine(view.focus);
+fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m || m === MIX) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
+fbar.querySelector('[data-a=left]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, -1);
+fbar.querySelector('[data-a=right]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, 1);
+fbar.querySelector('[data-a=del]').onclick = () => view.focus && view.focus !== MIX && removeMachine(view.focus);
 fbar.querySelector('[data-a=back]').onclick = goHome;
 fbar.querySelector('[data-a=zin]').onclick = () => zoomAnimated(view.zoom * 1.5);
 fbar.querySelector('[data-a=zout]').onclick = () => zoomAnimated(view.zoom / 1.5);
@@ -948,6 +1085,7 @@ $('#tap').onclick = () => {
 };
 const master = $('#master');
 master.oninput = () => S.setMaster(+master.value);
+S.on('master', v => { if (+master.value !== v) master.value = v; });
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.target.matches('input,textarea,select')) return;
   e.preventDefault(); if (!e.repeat) S.toggle();
@@ -958,6 +1096,7 @@ $('#reset').onclick = () => {
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
   leaving.forEach(m => unmount(m)); leaving.clear(); syncShelf();
   S.machines.length = 0;
+  S.mixer.reset();
   ['909', '303'].forEach(t => addMachine(t));
   S.setBpm(125); goHome();
   toast('Studio auf Werkseinstellung zurückgesetzt');
@@ -969,6 +1108,8 @@ if (saved?.bpm) S.state.bpm = saved.bpm;
 if (saved?.master != null) S.state.master = saved.master;
 bpmVal.textContent = S.state.bpm;
 master.value = S.state.master;
+S.mixer.restore(saved?.mixer);
+mountMixer();
 const list = saved?.machines?.length ? saved.machines.slice(0, MAX) : [{ type: '909' }, { type: '303' }];
 for (const d of list) if (S.types[d.type]) addMachine(d.type, d.id ? d : null);
 resize();
@@ -976,4 +1117,4 @@ syncShelf();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { focusOn, goHome, goShelf, sit, standUp, seats, shelfItems, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { MIX, deskG, focusOn, goHome, goShelf, sit, standUp, seats, shelfItems, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };

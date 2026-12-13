@@ -344,3 +344,61 @@ body:has(#focusbar:not([hidden])) .hint{display:none}
 .sc.cur .i,.sc.cur .fg{color:#3a1004}
 
 @media (prefers-reduced-motion:reduce){.blink{animation:none}.toast{transition:none}}
+
+/* ---------------- MX-1604 mixing console ---------------- */
+.mixer{--panel:#2c3036;width:auto;display:flex;gap:0;padding:14px 14px 16px;background:linear-gradient(180deg,#343940,#2a2e33 60%,#25282c);border-radius:10px;
+  box-shadow:inset 0 2px 0 #ffffff14,inset 0 -3px 0 #0006;color:#e9e6df;font-family:'Archivo Narrow',sans-serif;user-select:none}
+.mixer .strips{display:flex}
+.mixer .strip{width:90px;flex:none;display:flex;flex-direction:column;align-items:center;padding:4px 0 0;border-right:1px solid #1a1c20;box-shadow:1px 0 0 #ffffff10;position:relative}
+.mixer .strip:nth-child(4n){border-right:2px solid #111;box-shadow:2px 0 0 #ffffff12}
+.mixer .chn{font:700 15px 'Share Tech Mono',monospace;color:#f4f1ea;background:#16181b;border-radius:3px;padding:1px 8px;margin-bottom:5px}
+.mixer .jack{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#050505 0 32%,#9a9a9a 36% 58%,#555 62%);box-shadow:0 0 0 3px var(--c);margin:2px 0 8px}
+.mixer .strip.nc .jack{box-shadow:0 0 0 3px #3a3d42}
+.mixer .sec{font:700 10px Archivo,sans-serif;letter-spacing:.14em;color:#9aa0a8;width:70%;text-align:center;border-top:1px solid #6a6f77;padding-top:3px;margin-top:4px}
+.mixer .kc{display:flex;flex-direction:column;align-items:center;margin:1px 0}
+.mixer .kc label{font-size:10px;font-weight:700;letter-spacing:.06em;color:#d6d2c8;margin-top:-1px;white-space:nowrap}
+.mixer .knob{--tick:#8c9199;margin:7px}
+.k-mix .kcap{background:radial-gradient(circle at 50% 50%,var(--cap,#888) 0 38%,#1d1f22 40%,#3a3d42 62%,#151618 100%);box-shadow:0 0 0 2px #0d0e10,0 3px 5px #000a}
+.k-mix .kcap i{background:#f3efe6;width:3px;height:30%;top:4%}
+.mixer .ms{display:flex;flex-direction:column;gap:5px;margin:8px 0 6px}
+.mixer .ms button{width:58px;height:22px;border-radius:3px;border:1px solid #0c0d0f;font:700 10px Archivo,sans-serif;letter-spacing:.08em;cursor:pointer;color:#ddd;
+  background:linear-gradient(#55595f,#3b3e43);box-shadow:0 2px 0 #0c0d0f,inset 0 1px 0 #fff2}
+.mixer .ms button:active{transform:translateY(1px);box-shadow:0 1px 0 #0c0d0f}
+.mixer .ms .mute.on{background:linear-gradient(#ff5b47,#c72a18);color:#fff;box-shadow:0 2px 0 #0c0d0f,0 0 12px #ff4a3299}
+.mixer .ms .solo.on{background:linear-gradient(#ffd54a,#d9a514);color:#221a00;box-shadow:0 2px 0 #0c0d0f,0 0 12px #ffcc3399}
+.mixer .strip.dim .fz,.mixer .strip.nc .fz{opacity:.72}
+.mixer .fz{display:flex;gap:6px;align-items:stretch;height:250px;margin-top:2px}
+.mixer .meter{display:flex;flex-direction:column-reverse;gap:3px;padding:3px;background:#101113;border-radius:3px;justify-content:flex-start}
+.mixer .meter i{width:8px;height:auto;flex:1;border-radius:1px;background:#183a1d}
+.mixer .meter i.on{background:#47e05c;box-shadow:0 0 5px #47e05c}
+.mixer .strip .meter i:nth-child(n+8){background:#4a3b10}.mixer .strip .meter i:nth-child(n+8).on{background:#ffcc2e;box-shadow:0 0 5px #ffcc2e}
+.mixer .strip .meter i:nth-child(10){background:#4a1712}.mixer .strip .meter i:nth-child(10).on{background:#ff4a32;box-shadow:0 0 6px #ff4a32}
+.mixer .master .meter i:nth-child(n+11){background:#4a3b10}.mixer .master .meter i:nth-child(n+11).on{background:#ffcc2e;box-shadow:0 0 5px #ffcc2e}
+.mixer .master .meter i:nth-child(n+13){background:#4a1712}.mixer .master .meter i:nth-child(n+13).on{background:#ff4a32;box-shadow:0 0 6px #ff4a32}
+.fader{position:relative;width:44px;touch-action:none;cursor:ns-resize;outline-offset:3px}
+.fader .fslot{position:absolute;left:50%;top:15px;bottom:15px;width:6px;margin-left:-3px;background:#050506;border-radius:3px;box-shadow:inset 0 1px 2px #000,0 1px 0 #ffffff18}
+.fader .fscale{position:absolute;inset:15px 0;pointer-events:none}
+.fader .fscale span{position:absolute;left:0;font:9px 'Share Tech Mono',monospace;color:#b9b6ae;transform:translateY(50%);width:100%;display:flex;justify-content:space-between}
+.fader .fscale span::after{content:"";width:9px;border-top:1px solid #8e8a82;margin-top:6px}
+.fader .fcap{position:absolute;left:4px;right:4px;height:30px;border-radius:3px;background:linear-gradient(#e2e0da,#b9b6af 45%,#8f8c86 50%,#c9c6bf 55%,#a5a29b);box-shadow:0 4px 6px #000c,inset 0 1px 0 #fff;cursor:grab}
+.fader .fcap i{position:absolute;left:3px;right:3px;top:50%;height:3px;margin-top:-1px;background:#1a1a1a}
+.fader.drag .fcap{filter:brightness(1.08)}
+.fader.mst .fcap{background:linear-gradient(#ff8a52,#e2551f 45%,#a83a10 50%,#e86a33 55%,#c9531f)}
+.fader.mst .fcap i{background:#fff}
+.mixer .scrib{margin-top:8px;width:82px;padding:3px 0;white-space:nowrap;overflow:hidden;background:#efe9d6;color:#1c1c1c;border-radius:2px;text-align:center;font:700 11px 'Archivo Narrow',sans-serif;letter-spacing:0;
+  box-shadow:0 1px 2px #0008;transform:rotate(-.6deg)}
+.mixer .strip.nc .scrib{background:#a7a291;color:#4a4843}
+.mixer .master{width:290px;flex:none;display:flex;flex-direction:column;align-items:center;padding:6px 0 0 16px;margin-left:6px;border-left:3px solid #111;box-shadow:-1px 0 0 #ffffff18 inset}
+.mixer .brand{display:flex;flex-direction:column;align-items:center;margin-bottom:10px}
+.mixer .brand b{font:19px Michroma,sans-serif;letter-spacing:.12em;color:#ff7a2a}
+.mixer .brand span{font:16px Michroma,sans-serif;letter-spacing:.2em;color:#f1ede4}
+.mixer .brand em{font:italic 800 10px Archivo,sans-serif;letter-spacing:.14em;color:#9aa0a8;margin-top:2px}
+.mixer .fxbox{width:100%;display:flex;flex-direction:column;align-items:center;background:#0000002a;border-radius:6px;padding:4px 0 8px}
+.mixer .fxbox .sec{width:86%}
+.mixer .fxk{display:flex;justify-content:space-around;align-items:flex-end;width:100%;margin-top:6px}
+.mixer .fxk .selector{margin:26px 26px 14px}
+.mixer .fxk .slbl{color:#d6d2c8;font-size:9px}.mixer .fxk .slbl.on{color:#ffb070}
+.mixer .mfz{position:relative;display:flex;gap:6px;height:330px;margin-top:20px;padding-top:16px}
+.mixer .mlbl{position:absolute;top:0;left:0;width:50px;display:flex;justify-content:space-around;font:700 10px Archivo,sans-serif;color:#9aa0a8}
+.mixer .mfz .fader{width:56px;margin-left:16px}
+.mixer .mname{position:absolute;bottom:-26px;right:0;width:56px;text-align:center;font:700 10px Archivo,sans-serif;letter-spacing:.08em;color:#d6d2c8}
