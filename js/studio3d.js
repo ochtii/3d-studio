@@ -1131,14 +1131,16 @@ document.addEventListener('mousemove', e => {
 const kval = document.createElement('div'); kval.id = 'kval'; kval.hidden = true; document.body.appendChild(kval);
 let kTarget = null;
 document.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'mouse' || !hands.enabled || !FINE.matches || !view.focus) return;
+  // a finger on the phone covers the knob just like the hand on the PC
+  if (!view.focus || (e.pointerType === 'mouse' && !hands.enabled)) return;
   kTarget = e.target.closest?.('.knob, .fader') || null;
 }, true);
 const kEnd = () => { kTarget = null; kval.hidden = true; };
 document.addEventListener('pointerup', kEnd, true); document.addEventListener('pointercancel', kEnd, true);
 function stepKval() {
   if (!kTarget) return;
-  if (!hands.enabled || !kTarget.isConnected) return kEnd();
+  if (!kTarget.isConnected) return kEnd();
+  if (S.gesture) { kval.hidden = true; return; }
   const v = kTarget.getAttribute('aria-valuenow'), lab = kTarget.getAttribute('aria-label') || '';
   const txt = `${lab ? `<span>${lab}</span>` : ''}<b>${v}%</b>`;
   if (kval.innerHTML !== txt) kval.innerHTML = txt;
@@ -1519,7 +1521,7 @@ setupMachines(saved?.machines);
   if (all && new Set(all).size === all.length && all.every(t => BONGS[t])) { bongState.desk = b.desk; bongState.shelf = [...b.shelf, ...BONG_TYPES.filter(t => !all.includes(t))]; }
 }
 placeBongs(false);
-toggleHands(saved?.handsOn === true, true);
+toggleHands(saved?.handsOn !== false, true);
 resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
