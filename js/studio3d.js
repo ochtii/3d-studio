@@ -13,7 +13,6 @@ const U = 1800;                                   // world units per metre (1 un
 const DESK = { y: 0.75 * U, w: 2.9 * U, d: 1.0 * U };
 const R = { x0: -5.0 * U, x1: 5.0 * U, z0: -DESK.d / 2 - 0.1 * U, z1: 6.8 * U, h: 3.1 * U };
 const EYE = 1.65 * U;
-const MAX = 6;
 const RISER = { h: 180, z0: -DESK.d / 2 + 20, z1: -60, w: 3500 };
 const SHELF_Y = DESK.y + 0.62 * U;
 const CATALOG = {
@@ -22,7 +21,6 @@ const CATALOG = {
   '606': { name: 'RX-606', sub: 'Drumbox', body: 0xb9b9b4, metal: 0.55 },
   '303': { name: 'BX-303', sub: 'Bass Line', body: 0xb8b8b5, metal: 0.55 },
 };
-const ORDER = ['808', '909', '606', '303'];
 CATALOG.mix = { name: 'MX-1604 Mischpult', sub: '16 Kanäle', body: 0x2a2e33, metal: 0.4 };
 const MDESK = { x: -2.95 * U, z: 1.05 * U, yaw: 0.42 };       // device desk: on the left, turned towards the console
 const MIXW = 2.6 * U;                                        // console desk in the middle
@@ -145,46 +143,6 @@ function posterTex(kind) {
       g.fillStyle = '#f4ecd0'; g.font = '700 42px Comfortaa, sans-serif'; g.textAlign = 'center'; g.fillText('Bass Line', w / 2, 480);
       g.font = '500 20px Archivo, sans-serif'; g.fillText('Resonance & Slide', w / 2, 515);
     }
-  });
-}
-// Face of each device box on the shelf: a small drawing of the panel
-function deviceArt(type) {
-  return tex(800, 480, (g, w, h) => {
-    const knobs = (y, n, x0, x1, fill, r = 16) => { for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (i + 0.5) / n; g.fillStyle = '#111'; g.beginPath(); g.arc(x, y, r + 4, 0, 7); g.fill(); g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
-    const steps = (y, cols, bh = 52) => { for (let i = 0; i < 16; i++) { g.fillStyle = cols[i]; g.fillRect(36 + i * 46.5, y, 38, bh); } };
-    g.textBaseline = 'alphabetic';
-    if (type === '808') {
-      g.fillStyle = '#242424'; g.fillRect(0, 0, w, h);
-      knobs(70, 12, 180, 780, '#e5401c'); knobs(140, 12, 180, 780, '#ddd');
-      g.fillStyle = '#f07330'; g.font = 'italic 800 52px Archivo, sans-serif'; g.textAlign = 'right'; g.fillText('Rhythm Composer', 770, 250);
-      g.font = '400 30px Michroma, sans-serif'; g.textAlign = 'left'; g.fillText('RX-808', 36, 120);
-      steps(380, Array.from({ length: 16 }, (_, i) => ['#e8382b', '#f0752a', '#f2c230', '#ece6d2'][i >> 2]), 64);
-    } else if (type === '909') {
-      g.fillStyle = '#e6e3dd'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#8f8d87'; g.lineWidth = 3; g.strokeRect(20, 20, w - 40, 150);
-      knobs(70, 14, 30, 790, '#222', 14); knobs(135, 14, 30, 790, '#222', 14);
-      g.fillStyle = '#1e1e1e'; g.font = '400 76px "Archivo Black", sans-serif'; g.textAlign = 'left'; g.fillText('RX-909', 36, 290);
-      g.fillStyle = '#e8622a'; g.font = '400 22px Michroma, sans-serif'; g.fillText('RETROLAB', 520, 270);
-      steps(370, Array(16).fill('#c4c1b9'), 70);
-      g.fillStyle = '#d42410'; for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(55 + i * 46.5, 385, 5, 0, 7); g.fill(); }
-    } else if (type === '606') {
-      g.fillStyle = '#cfcfca'; g.fillRect(0, 0, w, h);
-      knobs(70, 6, 220, 600, '#e8e8e4', 20);
-      g.fillStyle = '#151515'; g.font = '700 44px Comfortaa, sans-serif'; g.textAlign = 'right'; g.fillText('Drumbox', 770, 90);
-      g.font = '500 38px Archivo, sans-serif'; g.fillText('RX-606', 640, 220);
-      g.fillStyle = '#1b1b1b'; g.fillRect(16, 280, w - 32, 184);
-      steps(350, Array(16).fill('#b4b4af'), 70);
-      g.fillStyle = '#ff3418'; for (let i = 0; i < 16; i += 4) { g.beginPath(); g.arc(55 + i * 46.5, 325, 6, 0, 7); g.fill(); }
-    } else {
-      g.fillStyle = '#cbcbc8'; g.fillRect(0, 0, w, h);
-      knobs(70, 6, 160, 780, '#ececea', 24);
-      g.fillStyle = '#161616'; g.font = '700 54px Comfortaa, sans-serif'; g.textAlign = 'right'; g.fillText('Bass Line', 770, 210);
-      g.font = '500 34px Archivo, sans-serif'; g.fillText('BX-303', 770, 252);
-      g.fillStyle = '#161616'; g.fillRect(150, 290, 440, 170);
-      for (let i = 0; i < 8; i++) { g.fillStyle = '#ddd'; g.fillRect(166 + i * 53, 385, 40, 56); }
-      [1, 2, 4, 5, 6].forEach(i => { g.fillStyle = '#444'; g.fillRect(166 + i * 53 - 22, 305, 32, 56); });
-    }
-    grain(g, w, h, 8);
   });
 }
 
@@ -471,28 +429,180 @@ addSeat(sofaSeat.g, { id: 'sofa', name: 'Sofa', pos: sofaSeat.pos, yaw: 0, pitch
 }
 scene.add(new THREE.HemisphereLight(0xffeedd, 0x2a1c12, 0.95));
 const fill = new THREE.PointLight(0xffd6a8, 0.9, 0, 0); fill.position.set(0, 2.3 * U, 3 * U); scene.add(fill);
-// wall shelf ("Regal") with device boxes
+// wall shelf ("Regal") with the bong collection
 const shelfStrip = std({ color: 0xff7a2a, emissive: 0xff6a1a, emissiveIntensity: 2.2 });
 box(3.6 * U * 0.95, 50, 380, wood, 0, SHELF_Y - 25, R.z0 + 190);
 box(3.6 * U * 0.95 - 40, 14, 14, shelfStrip, 0, SHELF_Y - 57, R.z0 + 360, scene, false);
 for (const sx of [-1, 0, 1]) box(30, 220, 300, steel, sx * 1.3 * U, SHELF_Y - 160, R.z0 + 150, scene, false);
 const glow = new THREE.PointLight(0xff8a3a, 2.4, 2.4 * U, 0); glow.position.set(0, SHELF_Y - 200, R.z0 + 380); scene.add(glow);
-const shelfItems = [];
-ORDER.forEach((type, i) => {
-  const c = CATALOG[type], side = std({ color: c.body, roughness: 0.45, metalness: c.metal });
-  const front = std({ map: deviceArt(type), roughness: 0.5, emissive: 0x000000 });
-  const mats = [side, side, side, side, front, side];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(740, 444, 110), mats);
-  m.position.set((i - 1.5) * 840, SHELF_Y + 222 + 4, R.z0 + 170);
-  m.rotation.x = -0.1;
-  m.castShadow = m.receiveShadow = true;
-  m.userData = { shelf: type, front };
-  scene.add(m); shelfItems.push(m);
+
+// ---------------------------------------------------------------- bongs: one on the console desk, five on the shelf
+const BONGS = {
+  classic: { name: 'Klassiker', glass: 0x8fe0a8 },
+  beaker: { name: 'Beaker', glass: 0x9cc8ff },
+  bubble: { name: 'Kugel', glass: 0xc9a2ff },
+  bamboo: { name: 'Bambus', wood: true },
+  acryl: { name: 'Acryl', glass: 0xe8402c, opaque: true },
+  double: { name: 'Doppelkammer', glass: 0xffc46a },
+};
+const BONG_TYPES = Object.keys(BONGS);
+const smokeTex = tex(128, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(235,235,230,0.9)'); gr.addColorStop(0.45, 'rgba(220,220,215,0.35)'); gr.addColorStop(1, 'rgba(210,210,205,0)');
+  g.clearRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
+function makeBong(type) {
+  const c = BONGS[type], g = new THREE.Group(), parts = [];
+  const glass = c.wood ? std({ color: 0xc9a45c, roughness: 0.7 })
+    : new THREE.MeshPhysicalMaterial({ color: c.glass, transparent: true, opacity: c.opaque ? 0.82 : 0.34, roughness: 0.06, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  const V2 = (r, y) => new THREE.Vector2(r, y);
+  // outer profile (radius, height) and the height of the chamber that fills with smoke
+  const prof = {
+    classic: [V2(0, 0), V2(78, 0), V2(82, 20), V2(80, 200), V2(44, 250), V2(40, 600), V2(50, 640), V2(46, 650)],
+    beaker: [V2(0, 0), V2(135, 0), V2(138, 18), V2(46, 300), V2(42, 700), V2(54, 740), V2(50, 752)],
+    bubble: [V2(0, 0), V2(60, 0), V2(112, 60), V2(124, 130), V2(104, 220), V2(40, 270), V2(36, 580), V2(46, 612), V2(42, 622)],
+    bamboo: [V2(0, 0), V2(66, 0), V2(66, 560), V2(60, 570)],
+    acryl: [V2(0, 0), V2(64, 0), V2(64, 20), V2(58, 380), V2(64, 400), V2(60, 406)],
+    double: [V2(0, 0), V2(90, 0), V2(100, 90), V2(80, 190), V2(40, 230), V2(86, 300), V2(90, 380), V2(40, 440), V2(38, 690), V2(48, 720), V2(44, 728)],
+  }[type];
+  const top = prof[prof.length - 1].y, tubeR = prof[prof.length - 2].x - 6;
+  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), glass); g.add(body); parts.push(body);
+  if (c.wood) for (const y of [150, 330, 500]) { const r = new THREE.Mesh(new THREE.TorusGeometry(66, 7, 8, 32), std({ color: 0x8a6a30, roughness: 0.7 })); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); parts.push(r); }
+  // water in the base
+  const wr = prof.slice(1, 3).reduce((a, v) => Math.max(a, v.x), 0) - 12;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(wr, 120), Math.min(wr, 120), 110, 32), new THREE.MeshStandardMaterial({ color: 0x5aa0c8, transparent: true, opacity: c.wood || c.opaque ? 0 : 0.45, depthWrite: false }));
+  water.position.y = 62; g.add(water);
+  // smoke column inside the tube (invisible until you pull)
+  const smoke = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR * 1.6, top - 140, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xeeeeea, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  smoke.position.y = 120 + (top - 140) / 2; g.add(smoke);
+  // downstem + bowl with an ember
+  const metal = std({ color: 0xb9b9b9, metalness: 0.9, roughness: 0.3 });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 190, 12), c.wood ? metal : glass);
+  stem.position.set(0, 150, 70); stem.rotation.x = 0.8; g.add(stem); parts.push(stem);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(34, 14, 50, 20, 1, true), metal);
+  bowl.position.set(0, 222, 140); bowl.rotation.x = 0.8; g.add(bowl); parts.push(bowl);
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(22, 16, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xff5a10, emissiveIntensity: 0, roughness: 1 }));
+  ember.position.set(0, 236, 150); ember.scale.y = 0.5; g.add(ember);
+  const bubbles = [];
+  for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(8 + Math.random() * 8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0 })); b.position.set(rnd(-40, 40), 20, rnd(-40, 40)); g.add(b); bubbles.push(b); }
+  for (const o of parts) { o.castShadow = true; o.userData.bong = type; }
+  g.userData = { type, top, water, smoke, ember, bubbles, parts };
+  return g;
+}
+const DESK_BONG = new THREE.Vector3(MIXW / 2 - 700, DESK.y, DESK.d / 2 - 420);
+const shelfSlot = i => new THREE.Vector3((i - 2) * 680, SHELF_Y, R.z0 + 175);
+const bongs = {};                       // type -> group
+const bongState = { desk: 'classic', shelf: ['beaker', 'bubble', 'bamboo', 'acryl', 'double'] };
+const bongMeshes = [];
+for (const t of BONG_TYPES) { const g = bongs[t] = makeBong(t); scene.add(g); bongMeshes.push(...g.userData.parts); }
+function placeBongs(animate) {
+  const set = (t, p) => { const g = bongs[t]; g.userData.target = p.clone(); if (!animate) g.position.copy(p); };
+  set(bongState.desk, DESK_BONG);
+  bongState.shelf.forEach((t, i) => set(t, shelfSlot(i)));
+  gl.shadowMap.needsUpdate = true; dirty = true;
+}
+function swapBong(type) {
+  const i = bongState.shelf.indexOf(type);
+  if (i < 0 || smoking) return;
+  bongState.shelf[i] = bongState.desk; bongState.desk = type;
+  placeBongs(true); S.saveSoon();
+  toast(`${BONGS[type].name} steht jetzt am Tisch`);
+}
+S.saveExtra = () => ({ bongs: bongState });
+
+// smoking: lean in, pull (ember, bubbles, smoke), exhale, then ~15 s high
+let smoking = null;
+const high = { start: 0, until: 0 };
+const HIGH_MS = 15000;
+function highK(now) {
+  if (now >= high.until) return 0;
+  return Math.max(0, Math.min(1, (now - high.start) / 2500, (high.until - now) / 4500));
+}
+function smoke() {
+  if (smoking) return;
+  const g = bongs[bongState.desk], now = performance.now();
+  const back = { pos: camera.position.clone(), q: camera.quaternion.clone(), focus: view.focus };
+  view.focus = null; updateHud();
+  const mouth = g.position.clone().add(new THREE.Vector3(0, g.userData.top, 0));
+  const eye = mouth.clone().add(new THREE.Vector3(-60, 150, 230));
+  flyTo(eye, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, mouth.clone().add(new THREE.Vector3(0, -260, 0)), new THREE.Vector3(0, 1, 0))), 800);
+  smoking = { g, t0: now + 800, back };
+  bubbleSound(now / 1000);
+}
+function bubbleSound() {
+  const ctx = S.ensureAudio(), t = ctx.currentTime + 0.8;
+  for (let i = 0; i < 26; i++) {
+    const at = t + i * 0.075 + Math.random() * 0.04, o = ctx.createOscillator(), gn = ctx.createGain();
+    o.type = 'sine'; const f = 180 + Math.random() * 260;
+    o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * 2.4, at + 0.05);
+    gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(0.09, at + 0.008); gn.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+    o.connect(gn); gn.connect(ctx.destination); o.start(at); o.stop(at + 0.08);
+  }
+  // the exhale: soft filtered noise
+  const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), e = t + 2.4;
+  n.buffer = S.noiseBuf; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
+  gn.gain.setValueAtTime(0, e); gn.gain.linearRampToValueAtTime(0.12, e + 0.25); gn.gain.exponentialRampToValueAtTime(0.0001, e + 1.6);
+  n.connect(f); f.connect(gn); gn.connect(ctx.destination); n.start(e); n.stop(e + 1.7);
+}
+const puffs = [];
+function exhale() {
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  for (let i = 0; i < 22; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+    sp.position.copy(camera.position).add(fwd.clone().multiplyScalar(260 + Math.random() * 120)).add(new THREE.Vector3(rnd(-60, 60), rnd(-90, -30), rnd(-60, 60)));
+    sp.scale.setScalar(120);
+    sp.userData = { v: fwd.clone().multiplyScalar(rnd(140, 320)).add(new THREE.Vector3(rnd(-80, 80), rnd(30, 120), rnd(-80, 80))), t0: performance.now() + i * 35, life: rnd(2600, 4200) };
+    scene.add(sp); puffs.push(sp);
+  }
+}
+function stepBongs(now, dt) {
+  let busy = false;
+  for (const t of BONG_TYPES) {           // swapping between shelf and desk: a little arc through the air
+    const g = bongs[t], tg = g.userData.target; if (!tg) continue;
+    const d = g.position.distanceTo(tg);
+    if (d > 1) { const k = 1 - Math.exp(-dt * 5); g.position.lerp(tg, k); g.position.y += Math.min(d, 600) * 0.06 * Math.sin(Math.min(1, d / 2000) * Math.PI); busy = true; gl.shadowMap.needsUpdate = true; }
+    else if (d > 0) g.position.copy(tg);
+  }
+  if (smoking) {
+    const u = smoking.g.userData, t = (now - smoking.t0) / 1000;
+    busy = true;
+    if (t > 0) {
+      const pull = Math.min(1, t / 2.0);
+      u.ember.material.emissiveIntensity = t < 2.2 ? 1.5 + 1.5 * pull + Math.random() * 0.6 : Math.max(0, 3 - (t - 2.2) * 3);
+      u.smoke.material.opacity = t < 2.0 ? 0.55 * pull : Math.max(0, 0.55 - (t - 2.0) * 2.2);
+      u.bubbles.forEach((b, i) => {
+        const ph = (t * 3 + i * 0.37) % 1;
+        b.material.opacity = t < 2.1 && u.water.material.opacity > 0 ? 0.8 * (1 - ph) : 0;
+        b.position.y = 20 + ph * 100;
+      });
+    }
+    if (t > 2.2 && !smoking.done) {
+      smoking.done = true;
+      const b = smoking.back;
+      flyTo(b.pos, b.q, 1100);
+      exhale();
+      const n = performance.now();
+      high.start = n > high.until ? n : Math.min(n, high.start);
+      high.until = n + HIGH_MS;
+      toast('Puuh … alles ganz schön langsam');
+    }
+    if (t > 3.6) { u.ember.material.emissiveIntensity = 0; u.bubbles.forEach(b => (b.material.opacity = 0)); smoking = null; }
+  }
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const sp = puffs[i], d = sp.userData, a = (now - d.t0) / d.life;
+    if (a < 0) continue;
+    busy = true;
+    if (a >= 1) { scene.remove(sp); sp.material.dispose(); puffs.splice(i, 1); continue; }
+    sp.position.addScaledVector(d.v, dt); d.v.multiplyScalar(1 - dt * 0.9); d.v.y += dt * 30;
+    sp.scale.setScalar(120 + a * 900);
+    sp.material.opacity = 0.55 * Math.sin(Math.min(1, a * 4) * Math.PI / 2) * (1 - a);
+  }
+  return busy;
+}
 
 // ---------------------------------------------------------------- machines on the desk
 const measure = $('#measure');
-function mount(m, dropIn) {
+function mount(m) {
   const el = document.createElement('div');
   el.className = 'm3d';
   el.appendChild(m.render());
@@ -507,7 +617,7 @@ function mount(m, dropIn) {
   body.position.z = -T / 2; body.castShadow = body.receiveShadow = true; body.userData.machine = m;
   group.add(body);
   deskG.add(group);
-  m.g = { group, el, obj, hole, body, w, h, T, tilt: 0, target: new THREE.Vector3(), drop: dropIn };
+  m.g = { group, el, obj, hole, body, w, h, T, tilt: 0, target: new THREE.Vector3() };
   el.classList.toggle('muted', m.muted);
   // a first click on a machine you are not standing at walks you there instead of pressing something
   let swallow = false;
@@ -535,10 +645,7 @@ function layout() {
       m.g.tilt = t;
       m.g.rotX = -Math.PI / 2 + t;
       m.g.target.set(x + w / 2, r.baseY + (h / 2) * Math.sin(t) + T * Math.cos(t), r.frontZ - (h / 2) * Math.cos(t) + T * Math.sin(t));
-      if (m.g.drop) {
-        const from = shelfItems.find(o => o.userData.shelf === m.type).position;
-        m.g.group.position.copy(deskG.worldToLocal(from.clone().add(new THREE.Vector3(0, 0, 160)))); m.g.group.scale.setScalar(0.4); m.g.group.rotation.set(0, 0, 0); m.g.drop = false;
-      } else if (m.g.group.position.lengthSq() === 0) { m.g.group.position.copy(m.g.target); m.g.group.rotation.set(m.g.rotX, 0, 0); }
+      if (m.g.group.position.lengthSq() === 0) { m.g.group.position.copy(m.g.target); m.g.group.rotation.set(m.g.rotX, 0, 0); }
       x += w + gap;
     }
   }
@@ -552,7 +659,7 @@ const MIX_TILT = 13 * Math.PI / 180;
 const bridgeTex = tex(1024, 128, (g, w, h) => {
   g.fillStyle = '#2b2f34'; g.fillRect(0, 0, w, h); grain(g, w, h, 6);
   g.fillStyle = '#ff7a2a'; g.font = '30px Michroma, sans-serif'; g.textBaseline = 'middle'; g.fillText('RETROLAB', 40, h / 2);
-  g.fillStyle = '#e9e5dc'; g.font = '22px Michroma, sans-serif'; g.fillText('MX-1604', 270, h / 2 + 2);
+  g.fillStyle = '#e9e5dc'; g.font = '22px Michroma, sans-serif'; g.fillText('MX-1604', 300, h / 2 + 2);
   // two analog VU meters on the bridge
   for (const [x, l] of [[w - 330, 'L'], [w - 170, 'R']]) {
     g.fillStyle = '#111'; g.fillRect(x - 4, 16, 148, 96);
@@ -680,7 +787,7 @@ const qFrom = (yaw, pitch) => new THREE.Quaternion().setFromEuler(new THREE.Eule
 const view = { yaw: HOME.yaw, pitch: HOME.pitch, focus: null, anim: null, zoom: 1, pan: { x: 0, y: 0 }, seat: null };
 camera.position.copy(HOME.pos); camera.quaternion.copy(qFrom(view.yaw, view.pitch));
 let dirty = true;
-function flyTo(pos, q, ms = 750) { view.anim = { p0: camera.position.clone(), q0: camera.quaternion.clone(), p1: pos, q1: q, t0: performance.now(), ms }; dirty = true; }
+function flyTo(pos, q, ms = 750) { ms /= slow; view.anim = { p0: camera.position.clone(), q0: camera.quaternion.clone(), p1: pos, q1: q, t0: performance.now(), ms }; dirty = true; }
 function focusOn(m) {
   if (!m?.g) return;
   view.focus = m; view.zoom = 1; view.pan = { x: 0, y: 0 };
@@ -741,7 +848,7 @@ let drag = null, hover = null;
 function pick(e) {
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects([...shelfItems.filter(o => o.visible), ...seatMeshes, ...MIX.parts, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
+  const hits = ray.intersectObjects([...bongMeshes, ...seatMeshes, ...MIX.parts, ...S.machines.map(m => m.g?.body).filter(Boolean)], false);
   return hits[0]?.object || null;
 }
 function setHover(o, e) {
@@ -755,9 +862,9 @@ function setHover(o, e) {
   if (o?.userData.seat) {
     tip.textContent = view.seat === o.userData.seat ? `${o.userData.seat.name}: Du sitzt hier` : `${o.userData.seat.name}: Klicken zum Hinsetzen`;
     tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`; tip.hidden = false;
-  } else if (o?.userData.shelf) {
-    const c = CATALOG[o.userData.shelf];
-    tip.textContent = S.machines.length >= MAX ? `${c.name}: Der Tisch ist voll` : `${c.name} ${c.sub}: Klicken zum Aufstellen`;
+  } else if (o?.userData.bong) {
+    const t = o.userData.bong;
+    tip.textContent = t === bongState.desk ? `Bong (${BONGS[t].name}): Klicken zum Rauchen` : `${BONGS[t].name}: Klicken zum Tauschen mit der Bong am Tisch`;
     tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`; tip.hidden = false;
   } else tip.hidden = true;
 }
@@ -782,7 +889,7 @@ canvas.addEventListener('pointermove', e => {
     if (view.focus || view.anim) { toFree(); drag.yaw = view.yaw; drag.pitch = view.pitch; }
   }
   if (drag.moved) {
-    const k = 1.6 / innerHeight * THREE.MathUtils.degToRad(camera.fov) * 1.2;
+    const k = 1.6 / innerHeight * THREE.MathUtils.degToRad(camera.fov) * 1.2 * (0.4 + 0.6 * slow);
     view.yaw = drag.yaw + dx * k;
     view.pitch = THREE.MathUtils.clamp(drag.pitch + dy * k, -1.45, 0.9);
     applyLook();
@@ -793,7 +900,7 @@ canvas.addEventListener('pointerup', e => {
   const d = drag; drag = null; canvas.style.cursor = hover ? 'pointer' : 'grab';
   if (!d || d.moved) return;
   const o = pick(e);
-  if (o?.userData.shelf) addFromShelf(o.userData.shelf);
+  if (o?.userData.bong) { if (o.userData.bong === bongState.desk) smoke(); else swapBong(o.userData.bong); }
   else if (o?.userData.machine) focusOn(o.userData.machine);
   else if (o?.userData.seat && view.seat !== o.userData.seat) sit(o.userData.seat);
 });
@@ -806,7 +913,7 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault();
   if (view.focus) { zoomTo(view.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); return; }
   if (view.anim) toFree();
-  walk(0, -Math.sign(e.deltaY) * 180);
+  walk(0, -Math.sign(e.deltaY) * 180 * slow);
 }, { passive: false });
 
 // two-finger pinch & pan, anywhere (also on top of a panel)
@@ -897,16 +1004,23 @@ addEventListener('blur', () => keys.clear());
 // ---------------------------------------------------------------- loop
 let last = performance.now(), firstFrame = true;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+let hk = 0, slow = 1, lastFilter = '';
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  hk = highK(now); slow = 1 - 0.7 * hk;
+  if (stepBongs(now, dt)) dirty = true;
+  const filt = hk > 0.01 ? `blur(${(hk * 5).toFixed(1)}px) saturate(${(1 + 0.6 * hk).toFixed(2)}) brightness(${(1 + 0.08 * hk).toFixed(2)})` : '';
+  if (filt !== lastFilter) { stage.style.filter = filt; lastFilter = filt; }
+  if (S.haze) S.haze.frequency.setTargetAtTime(20000 * Math.pow(0.14, hk), S.ctx.currentTime, 0.1);
+  if (hk > 0) dirty = true;
   if (keys.size) {
     let sx = 0, fz = 0, tr = 0;
     for (const k of keys) { if (MOVE[k]) { sx += MOVE[k][0]; fz += MOVE[k][1]; } if (TURN[k]) tr += TURN[k]; }
-    const sp = (keys.has('Shift') ? 3 : 1.5) * U * dt;
-    if (tr) { view.yaw += tr * 1.9 * dt; applyLook(); }
+    const sp = (keys.has('Shift') ? 3 : 1.5) * U * dt * slow;
+    if (tr) { view.yaw += tr * 1.9 * dt * slow; applyLook(); }
     if (sx || fz) walk(sx * sp, fz * sp);
   }
-  if (joyV) { const sp = 1.7 * U * dt * Math.min(1, Math.hypot(joyV.x, joyV.y) * 1.2); walk(joyV.x * sp * 0.8, joyV.y * sp); }
+  if (joyV) { const sp = 1.7 * U * dt * slow * Math.min(1, Math.hypot(joyV.x, joyV.y) * 1.2); walk(joyV.x * sp * 0.8, joyV.y * sp); }
   const a = view.anim;
   if (a) {
     const t = Math.min(1, (now - a.t0) / a.ms), k = ease(t);
@@ -914,16 +1028,6 @@ function loop(now) {
     camera.quaternion.slerpQuaternions(a.q0, a.q1, k);
     if (t >= 1) view.anim = null;
     dirty = true;
-  }
-  for (const m of leaving) {
-    const g = m.g, k = 1 - Math.exp(-dt * 7);
-    g.group.position.lerp(g.target, k);
-    g.group.scale.multiplyScalar(1 - k * 0.55);
-    g.group.rotation.x += (0 - g.group.rotation.x) * k;
-    g.group.rotation.y += (0 - g.group.rotation.y) * k;
-    g.group.rotation.z += (0 - g.group.rotation.z) * k;
-    dirty = true; gl.shadowMap.needsUpdate = true;
-    if (now - g.leaving > 900) { unmount(m); leaving.delete(m); syncShelf(); }
   }
   for (const m of S.machines) {
     const g = m.g; if (!g) continue;
@@ -938,7 +1042,14 @@ function loop(now) {
   }
   if (dirty) {
     cullPanels();
+    let q0 = null;
+    if (hk > 0) {                       // a slow, heavy sway while high
+      q0 = camera.quaternion.clone();
+      const s = now / 1000;
+      camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(s * 0.9) * 0.025 * hk, Math.sin(s * 0.6) * 0.035 * hk, Math.sin(s * 0.7) * 0.05 * hk)));
+    }
     gl.render(scene, camera); css.render(scene, camera); dirty = false;
+    if (q0) camera.quaternion.copy(q0);
     if (firstFrame) { firstFrame = false; $('#loading').remove(); }
   }
   requestAnimationFrame(loop);
@@ -948,7 +1059,7 @@ function cullPanels() {
   camera.updateMatrixWorld();
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(pm);
-  for (const m of [...S.machines, ...leaving, MIX]) {
+  for (const m of [...S.machines, MIX]) {
     const g = m.g; if (!g) continue;
     g.group.getWorldPosition(sph.center); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
     g.obj.visible = frustum.intersectsSphere(sph);
@@ -964,48 +1075,21 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------------------------------------------------------------- machines: add / remove / reorder
-function addMachine(type, saved, at, drop = false) {
+function addMachine(type, saved) {
   const m = S.types[type].create(saved);
-  if (at == null) S.machines.push(m); else S.machines.splice(at, 0, m);
-  mount(m, drop);
-  layout(); syncShelf();
+  S.machines.push(m);
+  mount(m);
+  layout();
   S.saveSoon(); updateHud();
   return m;
 }
-const onDesk = type => S.machines.some(m => m.type === type) || [...leaving].some(m => m.type === type);
-function syncShelf() {
-  for (const o of shelfItems) o.visible = !onDesk(o.userData.shelf);
-  gl.shadowMap.needsUpdate = true; dirty = true;
-  const menu = $('#addmenu'), free = ORDER.filter(t => !onDesk(t));
-  menu.innerHTML = free.length ? free.map(t => `<button data-add="${t}"><b>${CATALOG[t].name}</b> ${CATALOG[t].sub}</button>`).join('') : '<p>Alle Geräte stehen schon auf dem Tisch.</p>';
-  menu.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { menu.hidden = true; addFromShelf(b.dataset.add); });
-}
-function addFromShelf(type) {
-  const there = S.machines.find(m => m.type === type);
-  if (there) { toast(`${CATALOG[type].name} steht schon auf dem Tisch`); focusOn(there); return; }
-  if (S.machines.length >= MAX) { toast('Der Tisch ist voll. Nimm erst ein Gerät herunter.'); return; }
-  const m = addMachine(type, null, null, true);
-  toast(`${CATALOG[type].name} steht auf dem Tisch`);
-  setTimeout(() => focusOn(m), 250);
-}
-const leaving = new Set();
-let undo = null;
-function removeMachine(m) {
-  const i = S.machines.indexOf(m);
-  S.machines.splice(i, 1);
-  m.destroy?.();
-  // fly back to its place on the shelf, shrinking, then disappear
-  const box = shelfItems.find(o => o.userData.shelf === m.type);
-  m.g.el.style.pointerEvents = 'none';
-  scene.attach(m.g.group);                     // keep its place in the world, leave the angled desk
-  m.g.target.copy(box.position).add(new THREE.Vector3(0, 0, 160));
-  m.g.leaving = performance.now();
-  leaving.add(m);
-  undo = { data: m.serialize(), i };
-  layout(); syncShelf();
-  if (view.focus === m) goHome();
-  toast(`${CATALOG[m.type].name} zurück ins Regal gestellt`, 'Rückgängig', () => { if (undo && !S.machines.some(x => x.type === undo.data.type)) { [...leaving].filter(x => x.type === undo.data.type).forEach(x => { unmount(x); leaving.delete(x); }); addMachine(undo.data.type, undo.data, undo.i, true); undo = null; } });
-  S.saveSoon(); updateHud();
+// all four devices are always on the desk, each exactly once
+const FRESH = ['909', '303', '808', '606'];
+function setupMachines(savedList) {
+  const seen = new Set(), list = [];
+  for (const d of savedList || []) if (S.types[d.type] && !seen.has(d.type)) { seen.add(d.type); list.push(d); }
+  for (const t of FRESH) if (!seen.has(t)) list.push({ type: t });
+  for (const d of list) addMachine(d.type, d.id ? d : null);
 }
 function moveMachine(m, dir) {
   const i = S.machines.indexOf(m), j = i + dir;
@@ -1018,17 +1102,15 @@ function moveMachine(m, dir) {
 // ---------------------------------------------------------------- HUD
 const dock = $('#dock'), fbar = $('#focusbar');
 function updateHud() {
-  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
-    + `<button class="addb" data-addmenu aria-expanded="false">+ Gerät</button>`;
+  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('');
   dock.querySelectorAll('[data-f]').forEach(b => b.onclick = () => focusOn(S.machines[+b.dataset.f]));
   dock.querySelector('[data-mix]').onclick = () => focusOn(MIX);
-  dock.querySelector('[data-addmenu]').onclick = e => { const mn = $('#addmenu'); mn.hidden = !mn.hidden; e.currentTarget.setAttribute('aria-expanded', !mn.hidden); };
   const m = view.focus;
   fbar.hidden = !m;
   if (m) {
     fbar.querySelector('.nm').textContent = CATALOG[m.type].name;
     updateZoomLabel();
-    for (const a of ['mute', 'left', 'right', 'del']) fbar.querySelector(`[data-a=${a}]`).hidden = m === MIX;
+    for (const a of ['mute', 'left', 'right']) fbar.querySelector(`[data-a=${a}]`).hidden = m === MIX;
     if (m !== MIX) {
       fbar.querySelector('[data-a=mute]').classList.toggle('on', m.muted);
       fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
@@ -1041,7 +1123,6 @@ function updateHud() {
 fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m || m === MIX) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
 fbar.querySelector('[data-a=left]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, -1);
 fbar.querySelector('[data-a=right]').onclick = () => view.focus && view.focus !== MIX && moveMachine(view.focus, 1);
-fbar.querySelector('[data-a=del]').onclick = () => view.focus && view.focus !== MIX && removeMachine(view.focus);
 fbar.querySelector('[data-a=back]').onclick = goHome;
 fbar.querySelector('[data-a=zin]').onclick = () => zoomAnimated(view.zoom * 1.5);
 fbar.querySelector('[data-a=zout]').onclick = () => zoomAnimated(view.zoom / 1.5);
@@ -1094,10 +1175,10 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefau
 $('#reset').onclick = () => {
   S.stop();
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
-  leaving.forEach(m => unmount(m)); leaving.clear(); syncShelf();
   S.machines.length = 0;
   S.mixer.reset();
-  ['909', '303'].forEach(t => addMachine(t));
+  setupMachines();
+  bongState.desk = 'classic'; bongState.shelf = ['beaker', 'bubble', 'bamboo', 'acryl', 'double']; placeBongs(true);
   S.setBpm(125); goHome();
   toast('Studio auf Werkseinstellung zurückgesetzt');
 };
@@ -1110,11 +1191,14 @@ bpmVal.textContent = S.state.bpm;
 master.value = S.state.master;
 S.mixer.restore(saved?.mixer);
 mountMixer();
-const list = saved?.machines?.length ? saved.machines.slice(0, MAX) : [{ type: '909' }, { type: '303' }];
-for (const d of list) if (S.types[d.type]) addMachine(d.type, d.id ? d : null);
+setupMachines(saved?.machines);
+{ // restore the bong arrangement if it is a valid permutation
+  const b = saved?.bongs, all = b && [b.desk, ...(b.shelf || [])];
+  if (all && all.length === BONG_TYPES.length && BONG_TYPES.every(t => all.includes(t))) { bongState.desk = b.desk; bongState.shelf = [...b.shelf]; }
+}
+placeBongs(false);
 resize();
-syncShelf();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { MIX, deskG, focusOn, goHome, goShelf, sit, standUp, seats, shelfItems, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { MIX, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Retro Studio</title>
-<meta name="claude:search" content="Ein begehbares 3D-Tonstudio im Browser aus der Ich-Perspektive: Man steht vor einem Holztisch mit klassischen 80er-Drum-Machines und einem Acid-Bass-Synthesizer, schaut sich im Raum um und tritt an die Geräte heran, um sie zu spielen. Geräte holt man aus einem Wandregal auf den Tisch, programmiert 16-Step-Patterns und dreht an Reglern, alles läuft synchron. Abendliches Studio mit Studiomonitoren, Akustikschaum, Hängelampe und Fenster zur Stadt. Drum Machine, Groovebox, Step-Sequencer, virtuelles Studio.">
+<meta name="claude:search" content="Ein begehbares 3D-Tonstudio im Browser aus der Ich-Perspektive: Man steht vor einem Holztisch mit klassischen 80er-Drum-Machines und einem Acid-Bass-Synthesizer, schaut sich im Raum um und tritt an die Geräte heran, um sie zu spielen. Alle Geräte laufen über ein 16-Kanal-Mischpult; man programmiert 16-Step-Patterns und dreht an Reglern, alles läuft synchron. Abendliches Studio mit Studiomonitoren, Akustikschaum, Hängelampe und Fenster zur Stadt. Drum Machine, Groovebox, Step-Sequencer, virtuelles Studio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo+Narrow:wght@500;700&family=Archivo:ital,wght@0,500;0,700;1,800&family=Comfortaa:wght@700&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -42,13 +42,11 @@
   <button data-a="mute">Mute</button>
   <button data-a="left" aria-label="Nach links stellen">◀</button>
   <button data-a="right" aria-label="Nach rechts stellen">▶</button>
-  <button data-a="del">Ins Regal</button>
   <button data-a="back" class="pri">Zurücktreten</button>
 </div>
 
 <nav class="hud dock" id="dock" aria-label="Geräte auf dem Tisch"></nav>
-<div class="hud addmenu" id="addmenu" hidden></div>
-<p class="hud hint">Ziehen: umsehen · WASD oder Mausrad: gehen · Q/E oder ←/→: drehen · Shift: schneller · C oder Klick auf Stuhl/Sofa/Sessel: hinsetzen · Gerät oder Pult anklicken: hintreten · M: Mischpult · Klick ins Regal: Gerät aufstellen · Esc: zum Tisch · Leertaste: Play</p>
+<p class="hud hint">Ziehen: umsehen · WASD oder Mausrad: gehen · Q/E oder ←/→: drehen · Shift: schneller · C oder Klick auf Stuhl/Sofa/Sessel: hinsetzen · Gerät oder Pult anklicken: hintreten · M: Mischpult · Bong am Tisch anklicken: rauchen · Bong im Regal: tauschen · Esc: zum Tisch · Leertaste: Play</p>
 <div id="joy" class="hud joy" aria-label="Joystick zum Gehen"><i></i></div>
 <div id="tip" class="tip" hidden></div>
 <div id="toast" class="toast" role="status"></div>

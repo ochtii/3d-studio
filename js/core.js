@@ -24,7 +24,8 @@ S.ensureAudio = () => {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 10;
     comp.attack.value = 0.002; comp.release.value = 0.12;
-    S.master.connect(comp); comp.connect(ctx.destination);
+    S.haze = ctx.createBiquadFilter(); S.haze.type = 'lowpass'; S.haze.frequency.value = 20000; S.haze.Q.value = 0.5;
+    S.master.connect(S.haze); S.haze.connect(comp); comp.connect(ctx.destination);
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     S.noiseBuf = buf;
@@ -201,7 +202,7 @@ S.noteBars = () => `<div class="nbars">
 // ---------- Persistence ----------
 const KEY = 'retro-studio-v1';
 S.save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify({ bpm: S.state.bpm, master: S.state.master, machines: S.machines.map(m => m.serialize()), mixer: S.mixer?.serialize() })); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ bpm: S.state.bpm, master: S.state.master, machines: S.machines.map(m => m.serialize()), mixer: S.mixer?.serialize(), ...(S.saveExtra?.() || {}) })); } catch (e) { /* storage unavailable */ }
 };
 let saveT;
 S.saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(S.save, 400); };
