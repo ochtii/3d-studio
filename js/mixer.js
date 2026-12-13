@@ -1,4 +1,4 @@
-// 16-channel studio mixing console: every device on the desk is patched into its own channels.
+// 20-channel studio mixing console: every device on the desk is patched into its own channels.
 // Drum machines use their individual outputs (kick / snare+claps / toms+perc / hats+cymbals).
 (() => {
 'use strict';
@@ -8,8 +8,9 @@ const PATCH = [
   ['808', 'bd', '808 BD'], ['808', 'sd', '808 SD'], ['808', 'tom', '808 TOM'], ['808', 'hat', '808 HAT'],
   ['909', 'bd', '909 BD'], ['909', 'sd', '909 SD'], ['909', 'tom', '909 TOM'], ['909', 'hat', '909 HAT'],
   ['606', 'bd', '606 BD'], ['606', 'sd', '606 SD'], ['606', 'tom', '606 TOM'], ['606', 'hat', '606 HAT'],
-  ['303', 'main', '303 BASS'], [null, null, ''], [null, null, ''], [null, null, ''],
-].map(([type, stem, name], i) => ({ i, type, stem, name }));
+  ['303', 'main', '303 BASS'], ['ms1', 'main', 'MS-1 MONO', '#b8743a'], ['jx6', 'main', 'JX-6 POLY', '#d0d4d8'], ['px5', 'main', 'PX-5 POLY', '#7a4bd0'],
+  ['fm7', 'main', 'FM-7 FM', '#2aa7a0'], [null, null, ''], [null, null, ''], [null, null, ''],
+].map(([type, stem, name, color], i) => ({ i, type, stem, name, color }));
 // which individual output each drum voice comes out of
 S.STEM = { BD: 'bd', SD: 'sd', RS: 'sd', CP: 'sd', LT: 'tom', MT: 'tom', HT: 'tom', CB: 'tom', CY: 'hat', OH: 'hat', CH: 'hat', CR: 'hat', RD: 'hat' };
 const STEM_COLOR = { bd: '#d8432f', sd: '#e8b923', tom: '#2f74d8', hat: '#33a852', main: '#c9c9c9' };
@@ -135,7 +136,7 @@ X.render = () => {
   const el = S.h(`<div class="machine mixer">
     <div class="strips">${PATCH.map(p => `<div class="strip" data-ch="${p.i}">
       <div class="chn">${p.i + 1}</div>
-      <div class="jack" style="--c:${STEM_COLOR[p.stem] || '#555'}"></div>
+      <div class="jack" style="--c:${p.color || STEM_COLOR[p.stem] || '#555'}"></div>
       <div class="sec">EQ</div>
       <div class="kc"><span data-k="hi" data-c="--cap:#c8402c"></span><label>HI</label></div>
       <div class="kc"><span data-k="mid" data-c="--cap:#2f8f5b"></span><label>MID</label></div>
@@ -148,7 +149,7 @@ X.render = () => {
       <div class="scrib">${p.name || '—'}</div>
     </div>`).join('')}</div>
     <div class="master">
-      <div class="brand"><b>RETROLAB</b><span>MX-1604</span><em>16 CH STUDIO CONSOLE</em></div>
+      <div class="brand"><b>RETROLAB</b><span>MX-2004</span><em>20 CH STUDIO CONSOLE</em></div>
       <div class="fxbox"><div class="sec">TAPE ECHO · AUX</div>
         <div class="fxk"><div class="kc"><div data-sel></div><label>TIME</label></div>
         <div class="kc"><span data-fx="fb" data-c="--cap:#d8a41c"></span><label>REPEAT</label></div>
@@ -226,7 +227,8 @@ let mPrev = [-120, -120], idle = 0;
 (function meters() {
   requestAnimationFrame(meters);
   if (!X.n || !X.ui || !X.el.isConnected) return;
-  if (!S.clock.playing) { if (++idle > 90) return; } else idle = 0;
+  if (!S.clock.playing && performance.now() - (S.lastNote || 0) > 4000) { if (++idle > 90) return; } else idle = 0;
+  if (X.culled) return;                        // console is out of view: skip the DOM work
   X.ui.forEach((u, i) => { u.lvl = light(u.leds, peakDb(X.n.chans[i].an), u.lvl, CH_DB); });
   mPrev = [light(X.mLeds[0], peakDb(X.n.mL), mPrev[0], M_DB), light(X.mLeds[1], peakDb(X.n.mR), mPrev[1], M_DB)];
 })();

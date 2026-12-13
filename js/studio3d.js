@@ -1,6 +1,7 @@
 // 3D studio room: three.js WebGL for the room, CSS3D for the playable machine panels
 import * as THREE from 'three';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createHands } from './hands.js';
 
 const S = window.Studio;
@@ -23,10 +24,14 @@ const CATALOG = {
   '303': { name: 'BX-303', sub: 'Bass Line', body: 0xb8b8b5, metal: 0.55 },
 };
 CATALOG.tape = { name: 'TR-7 Bandmaschine', sub: 'Tonband', body: 0x2a2b2d, metal: 0.4 };
-CATALOG.mix = { name: 'MX-1604 Mischpult', sub: '16 Kanäle', body: 0x2a2e33, metal: 0.4 };
+CATALOG.mix = { name: 'MX-2004 Mischpult', sub: '20 Kanäle', body: 0x2a2e33, metal: 0.4 };
+CATALOG.ms1 = { name: 'MS-1 Monosynth', sub: 'Monophonic', body: 0x1b1a18 };
+CATALOG.jx6 = { name: 'JX-6 Polysynth', sub: 'Polyphonic', body: 0x2c2d30 };
+CATALOG.px5 = { name: 'PX-5 Polysynth', sub: 'Polyphonic', body: 0x121212 };
+CATALOG.fm7 = { name: 'FM-7 FM-Synth', sub: 'Digital FM', body: 0x3a322c };
 const MDESK = { x: -2.95 * U, z: 1.05 * U, yaw: 0.42 };       // device desk: on the left, turned towards the console
 const MIXW = 2.6 * U;                                        // console desk in the middle
-const TDESK = { x: 3.0 * U, z: 1.2 * U, yaw: -0.42, w: 1.6 * U };   // tape recorder table, on the right
+const TDESK = { x: MIXW / 2 + 300 + 0.8 * U, z: 0, yaw: 0, w: 1.6 * U };   // tape recorder table, straight, right next to the console
 
 // ---------------------------------------------------------------- renderers
 const stage = $('#stage');
@@ -191,7 +196,7 @@ for (const z of [0.9 * U, 3.2 * U]) {
 }
 // posters on the right wall
 [0, 1, 2].forEach(i => {
-  const z = -0.1 * U + i * 0.85 * U, y = 1.65 * U;
+  const z = -0.1 * U + i * 0.85 * U, y = 2.22 * U;            // above the synth rack
   box(30, 1050, 770, std({ color: 0x0c0c0c, roughness: 0.4 }), R.x1 - 15, y, z, scene, false);
   plane(720, 1000, std({ map: posterTex(i), roughness: 0.6 }), R.x1 - 32, y, z, 0, -Math.PI / 2);
 });
@@ -218,7 +223,7 @@ deskG.updateMatrixWorld(true);
 const dw = (x, y, z) => deskG.localToWorld(new THREE.Vector3(x, y, z));
 // the console desk in the middle, where the old desk stood
 deskFrame(MIXW, scene);
-// the tape recorder table on the right, angled like the device desk
+// the tape recorder table, in line with the console desk
 const tapeG = new THREE.Group(); tapeG.position.set(TDESK.x, 0, TDESK.z); tapeG.rotation.y = TDESK.yaw; scene.add(tapeG);
 deskFrame(TDESK.w, tapeG);
 tapeG.updateMatrixWorld(true);
@@ -297,20 +302,26 @@ const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color:
   solids.push([-w / 2, w / 2, FZ - 1.55 * U - d / 2, FZ - 1.55 * U + d / 2]);
 }
 { // record shelf on the right wall: 4x4 cubes full of records
+  // ~330 sleeves: built as one merged mesh per sleeve colour (same look, a handful of draw calls instead of hundreds)
   const g = new THREE.Group(), n = 4, cell = 0.36 * U, t = 30, W = n * cell + t, dep = 0.4 * U;
-  const shelfMat = std({ color: 0xe9e4da, roughness: 0.7 });
-  for (let i = 0; i <= n; i++) { box(t, W, dep, shelfMat, -W / 2 + i * cell + t / 2, W / 2, 0, g); box(W, t, dep, shelfMat, 0, i * cell + t / 2, 0, g); }
-  const cols = [0xe8382b, 0xf0752a, 0xf2c230, 0xece6d2, 0x14213d, 0x2c4a47, 0x5e1c17, 0x111111, 0x8a6bb8, 0x3f7fbf];
+  const shelfMat = std({ color: 0xe9e4da, roughness: 0.7 }), boards = [];
+  const plank = (w, h, d, x, y) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, 0); boards.push(b); };
+  for (let i = 0; i <= n; i++) { plank(t, W, dep, -W / 2 + i * cell + t / 2, W / 2); plank(W, t, dep, 0, i * cell + t / 2); }
+  const sm = new THREE.Mesh(mergeGeometries(boards), shelfMat); sm.castShadow = sm.receiveShadow = true; g.add(sm);
+  const cols = [0xe8382b, 0xf0752a, 0xf2c230, 0xece6d2, 0x14213d, 0x2c4a47, 0x5e1c17, 0x111111, 0x8a6bb8, 0x3f7fbf], byCol = cols.map(() => []);
   for (let cx = 0; cx < n; cx++) for (let cy = 0; cy < n; cy++) {
     if ((cx * 7 + cy * 3) % 5 === 0) continue;
     let x = -W / 2 + cx * cell + t + 20; const end = x + cell - t - 40 - Math.random() * 120;
     while (x < end) {
-      const r = box(14, cell - t - 30, dep - 40, std({ color: cols[Math.floor(Math.random() * cols.length)], roughness: 0.8 }), x, cy * cell + t + (cell - t - 30) / 2, 0, g, false);
-      r.rotation.z = (Math.random() - 0.5) * 0.06; x += 16 + Math.random() * 6;
+      const r = new THREE.BoxGeometry(14, cell - t - 30, dep - 40);
+      r.rotateZ((Math.random() - 0.5) * 0.06); r.translate(x, cy * cell + t + (cell - t - 30) / 2, 0);
+      byCol[Math.floor(Math.random() * cols.length)].push(r); x += 16 + Math.random() * 6;
     }
   }
-  g.rotation.y = -Math.PI / 2; g.position.set(R.x1 - dep / 2 - 10, 0, 3.0 * U); scene.add(g);
-  solids.push([R.x1 - dep, R.x1, 3.0 * U - W / 2, 3.0 * U + W / 2]);
+  byCol.forEach((list, i) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list), std({ color: cols[i], roughness: 0.8 })); m.receiveShadow = true; g.add(m); list.forEach(x => x.dispose()); });
+  boards.forEach(x => x.dispose());
+  g.rotation.y = -Math.PI / 2; g.position.set(R.x1 - dep / 2 - 10, 0, 3.55 * U); scene.add(g);
+  solids.push([R.x1 - dep, R.x1, 3.55 * U - W / 2, 3.55 * U + W / 2]);
 }
 { // door on the left wall
   const z = 5.4 * U, dw = 0.9 * U, dh = 2.05 * U, frame = std({ color: 0x15110e, roughness: 0.5 });
@@ -514,10 +525,10 @@ function makeBong(type) {
   // water in the base
   const wr = prof.slice(1, 3).reduce((a, v) => Math.max(a, v.x), 0) - 12;
   const water = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(wr, 120), Math.min(wr, 120), 110, 32), new THREE.MeshStandardMaterial({ color: 0x5aa0c8, transparent: true, opacity: c.wood || c.opaque ? 0 : 0.45, depthWrite: false }));
-  water.position.y = 62; if (c.small) { water.scale.y = 0.6; water.position.y = 40; } g.add(water);
+  water.position.y = 62; if (c.small) { water.scale.y = 0.6; water.position.y = 40; } water.visible = water.material.opacity > 0; g.add(water);
   // smoke column inside the tube (invisible until you pull)
   const smoke = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR * 1.6, top - 140, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xeeeeea, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  smoke.position.y = 120 + (top - 140) / 2; g.add(smoke);
+  smoke.position.y = 120 + (top - 140) / 2; smoke.visible = false; g.add(smoke);
   // downstem + bowl with an ember
   const metal = std({ color: 0xb9b9b9, metalness: 0.9, roughness: 0.3 });
   const sk = c.small ? 0.62 : 1;
@@ -528,7 +539,7 @@ function makeBong(type) {
   const ember = new THREE.Mesh(new THREE.SphereGeometry(22, 16, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xff5a10, emissiveIntensity: 0, roughness: 1 }));
   ember.position.set(0, 236 * sk, 150 * sk); ember.scale.set(sk, 0.5 * sk, sk); g.add(ember);
   const bubbles = [];
-  for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(8 + Math.random() * 8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0 })); b.position.set(rnd(-40, 40), 20, rnd(-40, 40)); g.add(b); bubbles.push(b); }
+  for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(8 + Math.random() * 8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0 })); b.position.set(rnd(-40, 40), 20, rnd(-40, 40)); b.visible = false; g.add(b); bubbles.push(b); }
   for (const o of parts) { o.castShadow = true; o.userData.bong = type; }
   // where a hand holds it: around the neck, a bit above the middle
   const gripY = top * (c.small ? 0.66 : 0.6);
@@ -558,7 +569,7 @@ function swapBong(type) {
   placeBongs(true); S.saveSoon();
   toast(`${BONGS[type].name} steht jetzt am Tisch`);
 }
-S.saveExtra = () => ({ bongs: bongState, handsOn: hands.enabled });
+S.saveExtra = () => ({ bongs: bongState, handsOn: hands.enabled, synths: S.synths.map(sy => sy.serialize()) });
 
 // smoking: lean in, pull (ember, bubbles, smoke), exhale, then ~15 s high
 let smoking = null, holdSmoke = null;
@@ -623,9 +634,11 @@ function stepBongs(now, dt) {
       const pull = Math.min(1, t / 2.0);
       u.ember.material.emissiveIntensity = t < 2.2 ? 1.5 + 1.5 * pull + Math.random() * 0.6 : Math.max(0, 3 - (t - 2.2) * 3);
       u.smoke.material.opacity = t < 2.0 ? 0.55 * pull : Math.max(0, 0.55 - (t - 2.0) * 2.2);
+      u.smoke.visible = u.smoke.material.opacity > 0.002;
       u.bubbles.forEach((b, i) => {
         const ph = (t * 3 + i * 0.37) % 1;
         b.material.opacity = t < 2.1 && u.water.material.opacity > 0 ? 0.8 * (1 - ph) : 0;
+        b.visible = b.material.opacity > 0.002;                 // fully transparent objects still cost a draw call
         b.position.y = 20 + ph * 100;
       });
     }
@@ -639,7 +652,7 @@ function stepBongs(now, dt) {
       high.until = n + HIGH_MS;
       toast('Puuh … alles ganz schön langsam');
     }
-    if (t > 3.6) { u.ember.material.emissiveIntensity = 0; u.bubbles.forEach(b => (b.material.opacity = 0)); smoking = null; }
+    if (t > 3.6) { u.ember.material.emissiveIntensity = 0; u.bubbles.forEach(b => { b.material.opacity = 0; b.visible = false; }); u.smoke.visible = false; smoking = null; }
   }
   for (let i = puffs.length - 1; i >= 0; i--) {
     const sp = puffs[i], d = sp.userData, a = (now - d.t0) / d.life;
@@ -702,7 +715,7 @@ function layout() {
       x += w + gap;
     }
   }
-  S.mixer.setConnected(ms.map(m => m.type));
+  S.mixer.setConnected([...ms.map(m => m.type), ...S.synths.map(sy => sy.type)]);
   rebuildCables();
   dirty = true;
 }
@@ -712,7 +725,7 @@ const MIX_TILT = 13 * Math.PI / 180;
 const bridgeTex = tex(1024, 128, (g, w, h) => {
   g.fillStyle = '#2b2f34'; g.fillRect(0, 0, w, h); grain(g, w, h, 6);
   g.fillStyle = '#ff7a2a'; g.font = '30px Michroma, sans-serif'; g.textBaseline = 'middle'; g.fillText('RETROLAB', 40, h / 2);
-  g.fillStyle = '#e9e5dc'; g.font = '22px Michroma, sans-serif'; g.fillText('MX-1604', 300, h / 2 + 2);
+  g.fillStyle = '#e9e5dc'; g.font = '22px Michroma, sans-serif'; g.fillText('MX-2004', 300, h / 2 + 2);
   // two analog VU meters on the bridge
   for (const [x, l] of [[w - 330, 'L'], [w - 170, 'R']]) {
     g.fillStyle = '#111'; g.fillRect(x - 4, 16, 148, 96);
@@ -797,6 +810,78 @@ function mountTape() {
   TAPE.g = { group, el, obj, hole, body, w, h, T: Td, tilt: t, target, rotX: group.rotation.x };
   MIX.parts.push(body);
   catchFirstClick(el, TAPE);
+}
+// ---------------------------------------------------------------- synth rack on the right wall: two tiers, two keyboards each
+// rackG: local x runs along the wall (world +z), local z points from the wall into the room (world -x)
+const RACK = { z: 1.55 * U, lowY: 1350, upY: 2060, lowFront: 1520, lowTilt: 8, upTilt: 24, SC: 1.25, T: 80, gap: 110 };
+const rackG = new THREE.Group(); rackG.position.set(R.x1, 0, RACK.z); rackG.rotation.y = -Math.PI / 2; scene.add(rackG);
+rackG.updateMatrixWorld(true);
+const rw = (x, y, z) => rackG.localToWorld(new THREE.Vector3(x, y, z));
+const SYN_LOOK = { ms1: { wood: true }, jx6: { wood: false }, px5: { wood: true }, fm7: { wood: false } };
+const rackWood = std({ map: woodTex, color: 0x9a7a60, roughness: 0.55 });
+function mountSynths() {
+  const { SC, T, gap } = RACK;
+  for (const sy of S.synths) {                     // measure each panel
+    const el = document.createElement('div'); el.className = 'm3d'; el.appendChild(sy.render());
+    measure.appendChild(el); sy.g = { el, w: el.offsetWidth * SC, h: el.offsetHeight * SC }; measure.removeChild(el);
+  }
+  const [ms1, jx6, px5, fm7] = S.synths;
+  const rows = [{ list: [ms1, px5], tilt: RACK.lowTilt, baseY: RACK.lowY }, { list: [jx6, fm7], tilt: RACK.upTilt, baseY: RACK.upY }];
+  const widest = Math.max(...rows.map(r => r.list.reduce((a, sy) => a + sy.g.w, 0) + gap));
+  RACK.W = widest + 120;
+  for (const r of rows) {
+    const t = r.tilt * Math.PI / 180, hMax = Math.max(...r.list.map(sy => sy.g.h));
+    // the lower tier stands at the front; the upper one sits back towards the wall, its back 400 off the wall (room for the plugs)
+    r.frontZ = r === rows[0] ? RACK.lowFront : 400 + hMax * Math.cos(t) - T * Math.sin(t);
+    r.z1 = r.frontZ + T * Math.sin(t) + 40; r.z0 = r.frontZ + T * Math.sin(t) - hMax * Math.cos(t) - 40;
+    let x = -(r.list.reduce((a, sy) => a + sy.g.w, 0) + gap) / 2;
+    for (const sy of r.list) {
+      const { el, w, h } = sy.g, xc = x + w / 2; x += w + gap;
+      const group = new THREE.Group();
+      const obj = new CSS3DObject(el); obj.position.z = 1; obj.scale.setScalar(SC); group.add(obj);
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeMat); hole.position.z = 1; group.add(hole);
+      const target = new THREE.Vector3(xc, r.baseY + (h / 2) * Math.sin(t) + T * Math.cos(t), r.frontZ - (h / 2) * Math.cos(t) + T * Math.sin(t));
+      group.position.copy(target); group.rotation.set(-Math.PI / 2 + t, 0, 0); rackG.add(group);
+      // the case: a wedge under the panel, following its tilt down to the shelf
+      const z1 = r.frontZ + T * Math.sin(t), y1 = r.baseY + T * Math.cos(t), z2 = z1 - h * Math.cos(t), y2 = y1 + h * Math.sin(t);
+      const sh = new THREE.Shape(); sh.moveTo(z1, r.baseY); sh.lineTo(z1, y1); sh.lineTo(z2, y2); sh.lineTo(z2, r.baseY); sh.closePath();
+      const W = w + 10, col = CATALOG[sy.type].body;
+      const body = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }), std({ color: col, roughness: 0.5, metalness: 0.35 }));
+      body.rotation.y = -Math.PI / 2; body.position.set(xc + W / 2, 0, 0);
+      body.castShadow = body.receiveShadow = true; body.userData.machine = sy; rackG.add(body); MIX.parts.push(body);
+      const cheekMat = SYN_LOOK[sy.type].wood ? wood : std({ color: 0x1a1a1b, roughness: 0.4, metalness: 0.6 }), cw = SYN_LOOK[sy.type].wood ? 46 : 18;
+      for (const sx of [-1, 1]) {
+        const c = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: cw, bevelEnabled: false }), cheekMat);
+        c.rotation.y = -Math.PI / 2; c.position.set(sx < 0 ? xc - W / 2 : xc + W / 2 + cw, 0, 0);
+        c.scale.set(1.012, 1.035, 1); c.position.y = -r.baseY * 0.035;       // a touch taller than the case, standing on the shelf
+        c.castShadow = c.receiveShadow = true; c.userData.machine = sy; rackG.add(c); MIX.parts.push(c);
+      }
+      sy.fixed = true;
+      sy.g = { group, el, obj, hole, body, w, h, T, tilt: t, target, rotX: group.rotation.x, xc, z2, y2 };
+      catchFirstClick(el, sy);
+    }
+  }
+  // the rack itself: two wooden shelves on a steel frame
+  for (const r of rows) {
+    box(RACK.W, 40, r.z1 - r.z0, rackWood, 0, r.baseY - 20, (r.z0 + r.z1) / 2, rackG);
+    for (const sx of [-1, 1]) for (const z of [r.z0 + 35, r.z1 - 35]) box(50, r.baseY - 40, 50, steel, sx * (RACK.W / 2 - 40), (r.baseY - 40) / 2, z, rackG);
+    box(RACK.W - 40, 46, 36, steel, 0, r.baseY - 63, r.z0 + 35, rackG);
+  }
+  const zA = rows[1].z0 + 35, zB = rows[0].z1 - 35;
+  for (const sx of [-1, 1]) box(70, 36, zB - zA + 120, steel, sx * (RACK.W / 2 - 40), 18, (zA + zB) / 2, rackG);
+  const a = rw(-RACK.W / 2 - 60, 0, 0), b = rw(RACK.W / 2 + 60, 0, rows[0].z1 + 40);
+  solids.push([Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.z, b.z), Math.max(a.z, b.z)]);
+  RACK.rows = rows;
+  // a lamp over the rack
+  const y = R.h - 0.72 * U, p = rw(0, y, 900);
+  box(8, R.h - y, 8, steel, p.x, (R.h + y) / 2, p.z, scene, false);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(80, 300, 260, 36, 1, true), std({ color: 0x1f4a52, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }));
+  shade.position.set(p.x, y - 130, p.z); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(60, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffe6bd })); bulb.position.set(p.x, y - 230, p.z); scene.add(bulb);
+  const key4 = new THREE.SpotLight(0xffe2b8, 3.0, 0, 0.85, 0.6, 0);
+  key4.position.set(p.x, y - 230, p.z); key4.target.position.copy(rw(0, RACK.lowY, 950));
+  key4.castShadow = true; key4.shadow.mapSize.set(1024, 1024); key4.shadow.camera.near = 300; key4.shadow.camera.far = 6000; key4.shadow.bias = -0.0003; key4.shadow.radius = 4;
+  scene.add(key4, key4.target);
 }
 // cables: from every output of every device on the desk, over the back edge, bundled along the floor, up into the console.
 // Real-looking: rubber jacket with a little sheen, chrome plugs with strain-relief boots, sag where they hang, velcro ties.
@@ -945,12 +1030,12 @@ function rebuildCables() {
     TAPE.g.group.updateMatrixWorld(true);
     const tq = TAPE.g.group.getWorldQuaternion(new THREE.Quaternion()), tOut = new THREE.Vector3(0, 1, 0).applyQuaternion(tq);   // out of the top edge of the case
     const tBack = new THREE.Vector3(0, 0, -1).applyQuaternion(tapeG.quaternion);
-    [[0xd8262b, -1], [0xf2f2ee, 1]].forEach(([col, s], i) => {
+    [[0xd8262b, -1], [0xf2f2ee, 1]].forEach(([col, s]) => {
       const A = new THREE.Vector3(bx - 150 + s * 40, DESK.y + 80, MIX.g.jackZ);
       const B = TAPE.g.group.localToWorld(new THREE.Vector3(-TAPE.g.w / 2 + 120 + s * 45, TAPE.g.h / 2 + 8, -TAPE.g.T * 0.55));
-      const tx = -TDESK.w / 2 + 260 + s * 28;
-      const edge = tw(tx, DESK.y, back), floorT = tw(tx - 90, 0, back - 170);
-      const fl = [new THREE.Vector3(bx - 150 + s * 40, CR, BZ + s * 22), new THREE.Vector3(MIXW / 2 + 200, CR, BZ + s * 22 + 30), tw(-TDESK.w / 2 - 150, CR, back - 200 + s * 22), floorT.setY(CR)];
+      const tx = -TAPE.g.w / 2 + 120 + s * 45, fz = BZ + 28 + s * 22;     // straight up behind the machine; on the floor just in front of the synth bundle
+      const edge = tw(tx, DESK.y, back), floorT = tw(tx - 90, CR, 0).setZ(fz);
+      const fl = [new THREE.Vector3(A.x + 30, CR, fz), new THREE.Vector3((A.x + floorT.x) / 2, CR, fz + 6), floorT];
       const onTop = tw(tx, DESK.y + CR, back + 70);
       cable(A, mixOut, B, tOut, [
         new THREE.Vector3(A.x, DESK.y + CR, MIX.g.jackZ - 280), new THREE.Vector3(A.x, DESK.y + CR, back + 50),
@@ -958,6 +1043,40 @@ function rebuildCables() {
         ...drape(edge, tBack, floorT).reverse().slice(1), onTop,
       ], col);
     });
+  }
+  // the synths in the rack: down behind the rack, along the right wall, round the plant, along the back wall
+  // behind the tape table and up into their channels; a second bundle with its own velcro ties
+  if (RACK.rows) {
+    const SZ = BZ - 48;
+    const C2 = [rw(RACK.W / 2 + 100, 0, 95), rw(-RACK.W / 2 - 300, 0, 95), new THREE.Vector3(R.x1 - 95, 0, -230), new THREE.Vector3(8150, 0, -320), new THREE.Vector3(7950, 0, SZ), new THREE.Vector3(MIXW / 2 + 200, 0, SZ), new THREE.Vector3(-MIXW / 2, 0, SZ)];
+    const rq = rackG.getWorldQuaternion(new THREE.Quaternion()), rOut = new THREE.Vector3(0, 0, -1).applyQuaternion(rq);
+    const souts = S.synths.filter(sy => sy.g?.z2 != null).map(sy => {
+      const ch = S.mixer.channelsOf(sy.type)[0], g = sy.g;
+      const loc = new THREE.Vector3(g.xc + g.w / 2 - 130, g.y2 - 48, g.z2 - 1);
+      return { sy, ch, loc, A: rackG.localToWorld(loc.clone()) };
+    });
+    const ord = [...souts].sort((a, b) => MIX.jx[b.ch.i] - MIX.jx[a.ch.i]);
+    const D = CR * 2.05;
+    ord.forEach((o, j) => { o.side = ((j >> 1) - 0.5) * D + (j & 1) * D * 0.5; o.lift = (j & 1) ? CR * 2.7 : CR; });
+    let j0 = 0, l0 = Infinity;
+    souts.forEach((o, n) => {
+      const { loc, A, ch } = o, jx = MIX.jx[ch.i], col = ch.color;
+      // hang straight down behind the keyboard, then over the floor to the wall
+      const zh = loc.z - PLUG_L - 90, x = loc.x;
+      const hang = [rw(x, loc.y - 260, zh), rw(x + 10, loc.y * 0.5, zh - 15), rw(x + 30, CR + 26, zh - 30), rw(x + 60, CR, zh - 50)];
+      const toWall = rw(x - 120, CR, 220);
+      const sJoin = projS(C2, toWall) + 140, sLeave = projS(C2, new THREE.Vector3(jx, 0, SZ)) - 160;
+      j0 = Math.max(j0, sJoin); l0 = Math.min(l0, sLeave);
+      const run = floorRun(C2, sJoin, sLeave, o.side, o.lift, n * 2.3 + 1, 700).pts;
+      const rise = drape(new THREE.Vector3(jx, DESK.y, back), mixOut, new THREE.Vector3(jx + o.side * 0.3, 0, SZ + o.side * 0.3)).reverse();
+      const B = new THREE.Vector3(jx, DESK.y + 130, MIX.g.jackZ);
+      cable(A, rOut, B, mixOut, [...hang, toWall, ...run, ...rise, new THREE.Vector3(jx, DESK.y + CR, back + 50), new THREE.Vector3(jx, DESK.y + CR, MIX.g.jackZ - 330)], col);
+    });
+    const f2 = floorRun(C2, 0, 1, 0, 0, 0, 0);
+    for (let s2 = Math.ceil((j0 + 150) / 700) * 700; s2 < l0 - 100; s2 += 700) {
+      const a = f2.at(s2), d = new THREE.Vector3(a.n.z, 0, -a.n.x);
+      velcroTie(a.p, d, 2 * D + D * 0.5, CR * 3.8);
+    }
   }
   MONS.forEach((mg, i) => {
     mg.updateMatrixWorld(true);
@@ -971,7 +1090,30 @@ function rebuildCables() {
       lay,
     ], 0x1c1c1e, { xlr: true, r: 11 });
   });
+  bakeCables();
   gl.shadowMap.needsUpdate = true; dirty = true;
+}
+// hundreds of cable pieces, plugs and ties would be hundreds of draw calls: bake them into one mesh per material.
+// Same triangles, same materials, so it looks exactly the same, just much cheaper to draw.
+function bakeCables() {
+  cables.updateMatrixWorld(true);
+  const byMat = new Map();
+  cables.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    g.clearGroups(); g.applyMatrix4(o.matrixWorld);
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(g);
+  });
+  for (const c of [...cables.children]) { if (c.isMesh) c.geometry.dispose(); cables.remove(c); }
+  for (const [mat, list] of byMat) {
+    const m = new THREE.Mesh(mergeGeometries(list, false), mat);
+    list.forEach(g => g.dispose());
+    m.receiveShadow = true; m.matrixAutoUpdate = false;
+    cables.add(m);
+  }
 }
 // camera pose that looks straight down onto a machine's panel and fits it on screen
 function frame(m) {
@@ -1133,7 +1275,7 @@ let kTarget = null;
 document.addEventListener('pointerdown', e => {
   // a finger on the phone covers the knob just like the hand on the PC
   if (!view.focus || (e.pointerType === 'mouse' && !hands.enabled)) return;
-  kTarget = e.target.closest?.('.knob, .fader') || null;
+  kTarget = e.target.closest?.('.knob, .fader, .sld') || null;
 }, true);
 const kEnd = () => { kTarget = null; kval.hidden = true; };
 document.addEventListener('pointerup', kEnd, true); document.addEventListener('pointercancel', kEnd, true);
@@ -1279,7 +1421,8 @@ addEventListener('keydown', e => {
   if (MOVE[e.code] || TURN[e.code]) { e.preventDefault(); if (view.focus || view.anim) toFree(); keys.add(e.code); }
   else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
   else if (e.code === 'Escape') goHome();
-  else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
+  else if (/^Digit[1-4]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
+  else if (/^Digit[5-8]$/.test(e.code)) focusOn(S.synths[+e.code.slice(5) - 5]);
   else if (e.code === 'KeyR') goShelf();
   else if (e.code === 'KeyM') focusOn(MIX);
   else if (e.code === 'KeyT') focusOn(TAPE);
@@ -1290,6 +1433,64 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.key === 'Shift') keys.delete('Shift'); });
 addEventListener('blur', () => keys.clear());
+
+// ---------------------------------------------------------------- playing the synths with the computer keyboard
+// Like a piano: the home row are the white keys, the row above the black ones (by key position, so it works on
+// QWERTZ and QWERTY alike). Z / X (on German keyboards Y / X) shift the octave. The in-game keys show the letters.
+const KEYMAP = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, Quote: 17 };
+const kbHeld = new Map();                                  // key code -> { sy, n }
+let layoutMap = null;
+const DE_KEYS = { KeyY: 'Z', KeyZ: 'Y', Semicolon: 'Ö', Quote: 'Ä' }, US_KEYS = { Semicolon: ';', Quote: "'" };
+const german = () => /^de\b/i.test(navigator.language || '');
+const keyName = code => (layoutMap?.get(code) || (german() ? DE_KEYS[code] : US_KEYS[code]) || code.replace(/^Key/, '')).toUpperCase();
+navigator.keyboard?.getLayoutMap?.().then(m => { layoutMap = m; S.synths.forEach(labelKeys); }).catch(() => {});
+function labelKeys(sy) {
+  const map = new Map();
+  for (const [code, off] of Object.entries(KEYMAP)) map.set(sy.kbBase + off, keyName(code));
+  sy.kbd?.label(map);
+}
+const synthFocus = () => (S.synths.includes(view.focus) ? view.focus : null);
+const noteName = n => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H'][n % 12] + (Math.floor(n / 12) - 1);
+function shiftOctave(sy, d) {
+  const [lo, hi] = sy.def.keys, nb = sy.kbBase + d;
+  if (nb < lo - 12 || nb > hi - 12) return;
+  sy.kbBase = nb; labelKeys(sy);
+  toast(`${sy.def.name}: Tasten ab ${noteName(nb)}`);
+}
+function keyPress(sy, n, on) { const k = sy.kbd?.key(n); if (k) hands.press(k, on); }
+function releaseKeys() { for (const { sy, n } of kbHeld.values()) { sy.noteOff(n); keyPress(sy, n, false); } kbHeld.clear(); }
+const hinted = new Set();
+function synthFocusChanged() {
+  const f = synthFocus();
+  for (const sy of S.synths) sy.el?.classList.toggle('kbmap', sy === f && FINE.matches);   // letters only where there is a keyboard
+  if (!f) { if (kbHeld.size) releaseKeys(); return; }
+  if (!hinted.has(f) && FINE.matches) {
+    hinted.add(f);
+    toast(`${f.def.name}: spielen mit ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')} … (schwarze Tasten ${keyName('KeyW')} ${keyName('KeyE')} …) · ${keyName('KeyZ')}/${keyName('KeyX')} Oktave · Esc zurück`);
+  }
+}
+addEventListener('keydown', e => {
+  const sy = synthFocus();
+  if (!sy || e.ctrlKey || e.metaKey || e.altKey || typing(e) || document.body.classList.contains('modal')) return;
+  const code = e.code;
+  if (code in KEYMAP) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat || kbHeld.has(code)) return;
+    const n = sy.kbBase + KEYMAP[code];
+    kbHeld.set(code, { sy, n });
+    S.ensureAudio(); if (S.ctx.state !== 'running') S.ctx.resume();
+    sy.noteOn(n, 0.85); keyPress(sy, n, true);
+  } else if (code === 'KeyZ' || code === 'KeyX') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat) shiftOctave(sy, code === 'KeyX' ? 12 : -12);
+  } else if (/^Key[A-Z]$/.test(code)) { e.preventDefault(); e.stopImmediatePropagation(); }   // no walking off by accident while playing
+}, true);
+addEventListener('keyup', e => {
+  const h = kbHeld.get(e.code); if (!h) return;
+  kbHeld.delete(e.code); h.sy.noteOff(h.n); keyPress(h.sy, h.n, false);
+}, true);
+addEventListener('blur', releaseKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseKeys(); S.synths.forEach(sy => sy.allOff()); } });
 
 // ---------------------------------------------------------------- loop
 let last = performance.now(), firstFrame = true;
@@ -1371,11 +1572,12 @@ function cullPanels() {
   camera.updateMatrixWorld();
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(pm);
-  for (const m of [...S.machines, MIX, TAPE]) {
-    const g = m.g; if (!g) continue;
+  for (const m of [...S.machines, MIX, TAPE, ...S.synths]) {
+    const g = m.g; if (!g?.group) continue;
     g.group.getWorldPosition(sph.center); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
     g.obj.visible = frustum.intersectsSphere(sph);
   }
+  S.mixer.culled = !MIX.g?.obj.visible;           // no meter updates for a console nobody can see
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1414,7 +1616,10 @@ function moveMachine(m, dir) {
 // ---------------------------------------------------------------- HUD
 const dock = $('#dock'), fbar = $('#focusbar');
 function updateHud() {
-  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button><button data-tape class="${view.focus === TAPE ? 'on' : ''}"><kbd>T</kbd>Bandmaschine</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('');
+  dock.innerHTML = `<button data-mix class="mixb${view.focus === MIX ? ' on' : ''}"><kbd>M</kbd>Mischpult</button><button data-tape class="${view.focus === TAPE ? 'on' : ''}"><kbd>T</kbd>Bandmaschine</button>` + S.machines.map((m, i) => `<button data-f="${i}" class="${view.focus === m ? 'on' : ''}${m.muted ? ' muted' : ''}"><kbd>${i + 1}</kbd>${CATALOG[m.type].name}</button>`).join('')
+    + S.synths.map((sy, i) => `<button data-sy="${i}" class="syb${view.focus === sy ? ' on' : ''}"><kbd>${i + 5}</kbd>${sy.def.name}</button>`).join('');
+  dock.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => focusOn(S.synths[+b.dataset.sy]));
+  synthFocusChanged();
   dock.querySelectorAll('[data-f]').forEach(b => b.onclick = () => focusOn(S.machines[+b.dataset.f]));
   dock.querySelector('[data-mix]').onclick = () => focusOn(MIX);
   dock.querySelector('[data-tape]').onclick = () => focusOn(TAPE);
@@ -1499,6 +1704,7 @@ $('#reset').onclick = async () => {
   [...S.machines].forEach(m => { m.destroy?.(); unmount(m); });
   S.machines.length = 0;
   S.mixer.reset();
+  S.synths.forEach(sy => sy.reset());
   setupMachines();
   bongState.desk = BONG_DEFAULT.desk; bongState.shelf = [...BONG_DEFAULT.shelf]; placeBongs(true);
   S.setBpm(125); goHome();
@@ -1514,6 +1720,9 @@ master.value = S.state.master;
 S.mixer.restore(saved?.mixer);
 mountMixer();
 mountTape();
+S.setupSynths(saved?.synths);
+mountSynths();
+S.synths.forEach(sy => { sy.kbBase = sy.def.mono ? 48 : 60; labelKeys(sy); });
 setupMachines(saved?.machines);
 { // restore the bong arrangement if it is a valid permutation
   const b = saved?.bongs, all = b && [b.desk, ...(b.shelf || [])];
@@ -1526,4 +1735,4 @@ resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { hands, holdSmoke: t => { holdSmoke = t; }, smokingNow: () => smoking && { t: performance.now() - smoking.t0, done: !!smoking.done }, MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, peek: (x, y, z, tx, ty, tz) => { view.focus = null; view.anim = null; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); dirty = true; }, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { hands, rackG, RACK, gl, kbHeld: () => kbHeld, holdSmoke: t => { holdSmoke = t; }, smokingNow: () => smoking && { t: performance.now() - smoking.t0, done: !!smoking.done }, MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, peek: (x, y, z, tx, ty, tz) => { view.focus = null; view.anim = null; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); dirty = true; }, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };

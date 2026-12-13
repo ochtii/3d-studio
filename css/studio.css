@@ -521,3 +521,100 @@ body.handcursor.focused .m3d,body.handcursor.focused .m3d *{cursor:none!importan
 #kval b{font:700 22px/1 ui-monospace,monospace;color:#ff8a3a;min-width:4ch;text-align:right}
 #kval span{opacity:.85}
 #kval[hidden]{display:none}
+
+/* ---------------------------------------------------------------- synthesizers in the wall rack */
+.syn{padding:0;overflow:hidden}
+.syn .row{display:flex;align-items:flex-end;justify-content:center;gap:4px}
+.syn .col{display:flex;flex-direction:column;align-items:center;gap:2px}
+.syn .kc{gap:2px}
+.syn .kc label{font-size:9.5px;letter-spacing:.06em}
+.syn h4{margin:0 0 5px;font:700 10.5px Archivo,sans-serif;letter-spacing:.16em;text-align:center;white-space:nowrap}
+.syn .pres{display:flex;gap:4px;margin-left:auto}
+.syn .pre{font:700 10px Archivo,sans-serif;color:#ddd;background:#333;border-radius:3px;padding:4px 7px;display:flex;gap:5px;align-items:center;cursor:pointer;box-shadow:0 2px 0 #000a}
+.syn .pre b{color:#ff9a3a}
+.syn .pre.on{background:#ff7a2a;color:#111}.syn .pre.on b{color:#111}
+.syn .sw{width:20px;height:26px;background:#0c0c0c;border-radius:3px;position:relative;box-shadow:inset 0 0 0 2px #3a3a3a;cursor:pointer;flex:none}
+.syn .sw i{position:absolute;left:4px;right:4px;top:4px;height:8px;border-radius:2px;background:#4a2a14;transition:background .1s}
+.syn .sw.on i{background:#ffb02a;box-shadow:0 0 7px #ffb02a}
+.sld{--h:110px;width:24px;height:var(--h);position:relative;cursor:ns-resize;touch-action:none;flex:none}
+.sld .sslot{position:absolute;left:50%;top:6px;bottom:6px;width:4px;margin-left:-2px;background:#050505;border-radius:2px;box-shadow:0 0 0 1px #ffffff14}
+.sld .scap{position:absolute;left:0;right:0;height:16px;border-radius:2px;background:linear-gradient(#f2f2f0,#b8b8b4 45%,#e8e8e4 50%,#a9a9a5);box-shadow:0 3px 3px #000a}
+.sld .scap::after{content:"";position:absolute;left:3px;right:3px;top:7px;height:2px;background:var(--sc,#222)}
+.sld.drag .scap{filter:brightness(1.1)}
+/* keyboard */
+.kbwrap{display:flex;gap:12px;padding:10px 12px 12px;background:linear-gradient(#141414,#0a0a0a);align-items:flex-start}
+.pbwheels{width:64px;flex:none;display:flex;gap:10px;justify-content:center;padding-top:24px}
+.pbwheels i{width:20px;height:110px;border-radius:5px;background:repeating-linear-gradient(#1c1c1c 0 3px,#333 3px 5px);box-shadow:inset 0 0 0 2px #000,0 0 0 3px #222}
+.pbwheels.lever i{width:56px;height:16px;margin-top:40px;background:linear-gradient(#555,#222);border-radius:8px}
+.kbd{--kw:36px;--bw:calc(var(--kw)*.6);position:relative;height:168px;width:calc(var(--nw)*var(--kw));flex:none;touch-action:none}
+.kbd .skw,.kbd .skb{position:absolute;top:0;box-sizing:border-box;cursor:pointer}
+.kbd .skw{width:var(--kw);height:100%;background:linear-gradient(#f6f4ee,#fbfaf6 70%,#e4e0d4);border:1px solid #4a4a4a;border-top:0;border-radius:0 0 5px 5px;box-shadow:inset 0 -7px 0 #d9d4c6,0 2px 2px #0007}
+.kbd .skb{width:var(--bw);height:60%;z-index:2;background:linear-gradient(90deg,#2c2c2c,#0d0d0d 30%,#141414 80%,#2a2a2a);border-radius:0 0 4px 4px;box-shadow:inset 0 -9px 0 #1f1f1f,0 3px 4px #000b}
+.kbd .skw.on{background:linear-gradient(#ffe3b8,#ffcc85 70%,#f0b264);box-shadow:inset 0 -2px 0 #d39a4d,0 0 10px #ff9a3a88}
+.kbd .skb.on{background:linear-gradient(90deg,#8a3a10,#c4561a 40%,#a2440f);box-shadow:inset 0 -3px 0 #6e2c08,0 0 10px #ff7a2a99}
+.kbd em{display:none;position:absolute;left:0;right:0;bottom:10px;text-align:center;font:700 13px 'Share Tech Mono',monospace;color:#8b8578;font-style:normal;pointer-events:none}
+.kbd .skb em{bottom:8px;color:#bbb;font-size:11px}
+.syn.kbmap .kbd em{display:block}
+.kbd .skw.on em{color:#5a2c00}
+/* MS-1: the classic mono with the tilted control panel */
+.ms1{width:1060px;background:#1b1a18;color:#ece6d6}
+.ms1 .kbd{--kw:42px}
+.ms-panel{display:flex;padding:12px 6px 10px;background:linear-gradient(#2a2826,#1b1a18)}
+.ms-sec{padding:0 9px;border-right:1px solid #4d4a45;display:flex;flex-direction:column;gap:3px}
+.ms-sec:last-child{border-right:0}
+.ms-sec h4{color:#ece6d6;border-bottom:1px solid #8a857a;padding-bottom:3px}
+.ms-sec .tune{width:56px;justify-content:center;height:50px}.ms-sec .tune i{font:700 9px Archivo;color:#8a857a}
+.ms-sec.mixr{flex-direction:row;flex-wrap:wrap;align-content:flex-start}.ms-sec.mixr h4{width:100%}
+.ms-sec .lo{border-top:1px dashed #4d4a45;padding-top:5px;margin-top:6px;position:relative}.ms-sec .lo em{position:absolute;top:-7px;left:0;font:700 8px Archivo;letter-spacing:.12em;color:#8a857a;background:#1d1c1a;padding:0 4px}
+.ms1 .slbl{color:#ece6d6;font-size:9px}
+.ms-strip{display:flex;align-items:center;gap:16px;padding:6px 14px;background:#0f0e0d;border-top:2px solid #3a3734}
+.ms-strip b{font:400 15px Michroma,sans-serif;letter-spacing:.12em}.ms-strip>span{font:italic 800 12px Archivo,sans-serif;color:#b9b19f}
+.k-ms .kcap{background:radial-gradient(circle,#191919 0 46%,#4a4a4a 49%,#d9d9d6 52%,#8d8d89 70%,#c8c8c4 74%,#5a5a57 100%);box-shadow:0 2px 4px #000c}
+.k-ms .kcap i{background:#f4f0e6;height:42%;top:2%}
+/* JX-6: DCO poly with colour-coded sections and sliders */
+.jx6{width:1180px;background:#2c2d30;color:#eee}
+.jx-top{display:flex;align-items:center;gap:16px;padding:7px 14px;background:#1c1d1f;border-bottom:3px solid #d8432f}
+.jx-brand{display:flex;align-items:baseline;gap:10px}.jx-brand b{font:400 13px Michroma,sans-serif;color:#ff7a2a}.jx-brand span{font:400 24px Michroma,sans-serif;letter-spacing:.06em}.jx-brand em{font:italic 500 11px Archivo,sans-serif;color:#aaa}
+.jx-panel{display:flex;gap:8px;padding:10px 12px}
+.jx-sec{background:#38393d;border-radius:4px;padding:6px 9px 8px;display:flex;flex-direction:column;align-items:center}
+.jx-sec h4{width:100%;color:#111;background:var(--hc,#e8b923);border-radius:2px;padding:1px 0}
+.jx-sec.lfo{--hc:#e8b923}.jx-sec.dco{--hc:#d8432f}.jx-sec.hpf{--hc:#2f74d8}.jx-sec.vcf{--hc:#33a852}.jx-sec.env{--hc:#e8b923}.jx-sec.cho{--hc:#b9b9b9;gap:8px}
+.jx-sec .sl{display:flex;gap:9px}.jx-sec .sld{--sc:var(--hc)}
+.jx-sec .sc{display:flex;flex-direction:column;align-items:center;gap:4px}.jx-sec .sc label{font:700 9.5px Archivo,sans-serif;letter-spacing:.06em}
+.jx-sec .sws{justify-content:flex-start;gap:3px;padding-top:6px}
+.jx6 .slbl{color:#eee;font-size:9px}
+.k-jx .kcap{background:radial-gradient(circle at 45% 40%,#4a4b4f,#1d1e20 70%);box-shadow:0 0 0 2px #111,0 2px 4px #000c}
+.k-jx .kcap i{background:#f2f2f2}
+/* PX-5: black panel, cream print, gold brand */
+.px5{width:1180px;background:#121212;color:#e8dfca}
+.px-panel{display:flex;padding:10px 8px 8px}
+.px-sec{padding:0 8px;border-right:1px solid #3a3630;display:flex;flex-direction:column;gap:4px}.px-sec:last-child{border-right:0}
+.px-sec h4{color:#e8dfca;background:#2a2620;border-radius:2px;padding:2px 4px}
+.px-sec .sw2{display:grid;grid-template-columns:auto auto;gap:3px 5px;align-items:center}.px-sec .sw2 small{font:700 8.5px Archivo,sans-serif}
+.px-strip{display:flex;align-items:center;gap:14px;padding:6px 14px;background:#0a0a0a;border-top:1px solid #3a3630}
+.px-brand b{font:400 13px Michroma,sans-serif;color:#d1a54a}.px-brand span{font:400 20px Michroma,sans-serif;color:#e8dfca}.px-brand em{font:italic 500 11px Archivo,sans-serif;color:#9a917e}
+.px5 .pre b{color:#d1a54a}
+.k-px .kcap{background:radial-gradient(circle,#0d0d0d 0 50%,#2e2e2e 54%,#101010 100%);box-shadow:0 0 0 2px #bdb5a2,0 2px 4px #000c}
+.k-px .kcap i{background:#e8dfca}
+/* FM-7: digital, with LCD and membrane-coloured buttons */
+.fm7{width:1180px;background:#3a322c;color:#e9e2d6}
+.fm-top{display:flex;align-items:center;gap:16px;padding:10px 14px;background:linear-gradient(#2c2622,#231e1b);border-bottom:2px solid #1a1613}
+.fm-brand{display:flex;flex-direction:column;gap:2px}.fm-brand b{font:400 12px Michroma,sans-serif;color:#e9e2d6}.fm-brand span{font:400 28px Michroma,sans-serif;color:#7fd6c8;letter-spacing:.08em}.fm-brand em{font:500 8.5px Archivo,sans-serif;letter-spacing:.1em;color:#a89c8c}
+.fm-mid{display:flex;align-items:center;gap:14px}
+.fm7 .lcd{width:200px;font:18px 'Share Tech Mono',monospace;background:linear-gradient(#a9c983,#8fb46a);color:#1b2a12;padding:8px 10px;border-radius:3px;box-shadow:inset 0 0 8px #0007,0 0 0 4px #111;white-space:nowrap;overflow:hidden}
+.fm-alg{display:flex;align-items:center;gap:6px}.fm-alg label{font:700 9px Archivo,sans-serif;writing-mode:vertical-rl;transform:rotate(180deg)}
+.algv{width:110px;height:40px}.algv rect{fill:none;stroke:#7fd6c8;stroke-width:1.5}.algv rect.c{fill:#7fd6c833}.algv path{stroke:#7fd6c8;fill:none;stroke-width:1.5}.algv text{font:10px 'Share Tech Mono',monospace;fill:#e9e2d6;text-anchor:middle}
+.fm7 .pres{display:grid;grid-template-columns:repeat(3,auto);gap:4px}
+.fm7 .pre{background:#c47a86;color:#1a1310}.fm7 .pre:nth-child(2n){background:#7fbfb4}.fm7 .pre:nth-child(3n){background:#d8c48a}.fm7 .pre b{color:#1a1310}
+.fm7 .pre.on{background:#ff7a2a;box-shadow:0 0 8px #ff7a2a}
+.fm-ops{display:flex;gap:8px;padding:8px 12px}
+.fm-op{background:#2d2723;border-radius:4px;padding:5px 8px}.fm-op h4{color:#7fd6c8;text-align:left}
+.fm7 .slbl{color:#e9e2d6;font-size:9px}
+.k-fm .kcap{background:radial-gradient(circle at 45% 40%,#5a5048,#231e1b 75%);box-shadow:0 0 0 2px #120f0d,0 2px 4px #000c}
+.k-fm .kcap i{background:#7fd6c8}
+/* let the control sections share the full panel width */
+.ms-panel{justify-content:space-between}.ms-sec{flex:1 1 auto}.ms-sec .row{justify-content:space-around}
+.jx-sec{flex:1 1 auto}.jx-sec .sl{justify-content:space-around;width:100%}
+.px-sec{flex:1 1 auto}.px-sec .row{justify-content:space-around}
+.fm-op{flex:1 1 auto}.fm-op .row{justify-content:space-around}
+.fm-alg{gap:16px;padding:0 6px}

@@ -144,7 +144,7 @@ export function createHands({ scene, camera }) {
   addEventListener('pointerdown', e => {
     track(e); ptr.down = true;
     const t = e.target;
-    ptr.knob = t.closest?.('.knob') || null; ptr.fader = ptr.knob ? null : (t.closest?.('.fader') || null);
+    ptr.knob = t.closest?.('.knob') || null; ptr.fader = ptr.knob ? null : (t.closest?.('.fader, .sld') || null);
     if (ptr.knob) ptr.a0 = parseFloat(ptr.knob.style.getPropertyValue('--a')) || 0;
   }, { capture: true, passive: true });
   const up = e => { if (e) track(e); ptr.down = false; ptr.knob = ptr.fader = null; ptr.up = performance.now(); };
@@ -154,6 +154,8 @@ export function createHands({ scene, camera }) {
   addEventListener('blur', () => { ptr.in = false; ptr.down = false; });
 
   let need = true, enabled = true, reach = null;
+  // keys played from the computer keyboard: the hands press them on the in-game keyboard
+  const keysDown = new Map(), keyLast = { R: null, L: null };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane();
   const tmpM = new THREE.Matrix4();
   function rayAt(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray; }
@@ -243,6 +245,7 @@ export function createHands({ scene, camera }) {
         gr = { at: d > max ? sh.addScaledVector(at.clone().sub(sh).normalize(), max) : at, q, pose: d > max ? 'point' : 'grip', ref: d > max ? 'tip' : 'palm' };
         need = true;
       } else if (reach) reach = null;
+      if (!off && st.focus && !st.anim && !ptr.down && (keysDown.size || keyLast.R || keyLast.L)) { [gr, gl] = keyGoals(now, c, st); need = true; }
       if (!off && !gr && !st.anim) gr = pointerGoal(now, c, st);
       if (!off && st.locked && !st.anim && !st.focus) {          // shooter mode: both hands in view, bobbing while you walk
         if (!gr) gr = idleGoal(R, c, st, now);
@@ -263,6 +266,32 @@ export function createHands({ scene, camera }) {
     return { at, q: frameFrom(z, c.u.clone().addScaledVector(c.r, sd * 0.55)), pose: 'relaxed', ref: 'palm' };
   }
   const above = (n, h, x, y) => rayAt(x, y).intersectPlane(new THREE.Plane(n, plane.constant - h), V());   // the point h above the panel exactly under the screen point
+  function keyGoal(h, el, down, c, st) {
+    const hole = st.panelOf(st.focus); if (!hole || !el.isConnected) return null;
+    hole.updateMatrixWorld();
+    const n = V(0, 0, 1).transformDirection(hole.matrixWorld);
+    plane.setFromNormalAndCoplanarPoint(n, hole.getWorldPosition(V()));
+    const s = 0.9 / Math.sqrt(st.zoom || 1), r = el.getBoundingClientRect();
+    const hit = above(n, (down ? 9 : 48) * s, r.left + r.width / 2, r.top + r.height * (el.classList.contains('skb') ? 0.62 : 0.78));
+    if (!hit) return null;
+    const u = c.u.clone().addScaledVector(n, -c.u.dot(n)).normalize(), rp = V().crossVectors(u, n), sd = h.left ? 1 : -1;
+    const z = n.clone().multiplyScalar(-0.62).addScaledVector(u, 0.7).addScaledVector(rp, 0.3 * sd);
+    return { at: hit, q: frameFrom(z, n.clone().addScaledVector(u, 0.3)), pose: 'point', ref: 'tip', scale: s, fast: true };
+  }
+  // which key each hand plays: one key -> the hand on that side of the screen; several -> outermost left and right
+  function keyGoals(now, c, st) {
+    const list = [...keysDown.keys()].filter(el => el.isConnected).map(el => { const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2 }; }).sort((a, b) => a.x - b.x);
+    let gr = null, gl = null;
+    if (list.length === 1) { if (list[0].x < innerWidth * 0.42) keyLast.L = { el: list[0].el, t: now }; else keyLast.R = { el: list[0].el, t: now }; }
+    else if (list.length > 1) { keyLast.L = { el: list[0].el, t: now }; keyLast.R = { el: list[list.length - 1].el, t: now }; }
+    for (const [h, side] of [[R, 'R'], [L, 'L']]) {
+      const k = keyLast[side];
+      if (!k || now - k.t > 900) { keyLast[side] = null; continue; }
+      const g = keyGoal(h, k.el, keysDown.has(k.el), c, st);
+      if (side === 'R') gr = g; else gl = g;
+    }
+    return [gr, gl];
+  }
   function pointerGoal(now, c, st) {
     if (st.locked) {                       // the mouse is captured: aim through the crosshair
       if (st.focus || !st.hover) return null;
@@ -313,6 +342,7 @@ export function createHands({ scene, camera }) {
   return {
     update,
     reach(get, ms = 650) { reach = { get, until: performance.now() + ms }; need = true; },
+    press(el, on) { if (on) keysDown.set(el, performance.now()); else keysDown.delete(el); need = true; },
     set enabled(v) { enabled = !!v; need = true; },
     get enabled() { return enabled; },
     R, L, ptr,
