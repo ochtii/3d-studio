@@ -7,9 +7,12 @@ button:focus-visible,.knob:focus-visible,input:focus-visible{outline:3px solid #
 /* ---------- 3D stage ---------- */
 html,body.room{height:100%;overflow:hidden;overscroll-behavior:none}
 #stage{position:fixed;inset:0}
-#stage canvas{display:block;cursor:grab;touch-action:none}
-.css3d{position:absolute!important;inset:0;pointer-events:none}
-.css3d .m3d{pointer-events:auto}
+#stage{cursor:grab;touch-action:none}
+#stage .glc{position:absolute;inset:0;display:block;pointer-events:none;z-index:1}
+.css3d{position:absolute!important;inset:0;z-index:0}
+.joy{display:none;left:18px;bottom:76px;width:120px;height:120px;border-radius:50%;background:#0b090899;border:2px solid #ffffff33;touch-action:none;backdrop-filter:blur(4px)}
+.joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffb488,#ff6a2a 60%,#b8400e);box-shadow:0 3px 8px #0008}
+@media (pointer:coarse){.joy{display:block}body.focused .joy{display:none}}
 .m3d .machine{box-shadow:none}
 .m3d.muted{filter:brightness(.55) saturate(.5)}
 #measure{position:absolute;left:-20000px;top:0;visibility:hidden}

@@ -29,7 +29,7 @@
     <label class="mvol">Master <input type="range" id="master" min="0" max="1" step="0.01" value="0.8"></label>
   </div>
   <div class="views">
-    <button id="home" class="ghost">Zurücktreten</button>
+    <button id="home" class="ghost">Zum Tisch</button>
     <button id="toShelf" class="ghost">Zum Regal</button>
     <button id="reset" class="ghost">Zurücksetzen</button>
   </div>
@@ -47,7 +47,8 @@
 
 <nav class="hud dock" id="dock" aria-label="Geräte auf dem Tisch"></nav>
 <div class="hud addmenu" id="addmenu" hidden></div>
-<p class="hud hint">Ziehen: umsehen · WASD oder Mausrad: gehen · Gerät anklicken: hintreten · dort Mausrad oder +/−: zoomen · Klick ins Regal: Gerät aufstellen · Esc: zurück · Leertaste: Play</p>
+<p class="hud hint">Ziehen: umsehen · WASD oder Mausrad: gehen · Q/E oder ←/→: drehen · Shift: schneller · Gerät anklicken: hintreten · Klick ins Regal: Gerät aufstellen · Esc: zum Tisch · Leertaste: Play</p>
+<div id="joy" class="hud joy" aria-label="Joystick zum Gehen"><i></i></div>
 <div id="tip" class="tip" hidden></div>
 <div id="toast" class="toast" role="status"></div>
 <div id="loading" class="loading">Studio wird aufgebaut …</div>

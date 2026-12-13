@@ -26,7 +26,7 @@ const ORDER = ['808', '909', '606', '303'];
 
 // ---------------------------------------------------------------- renderers
 const stage = $('#stage');
-const gl = new THREE.WebGLRenderer({ antialias: true });
+const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 gl.setPixelRatio(Math.min(devicePixelRatio, 2));
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -34,10 +34,12 @@ gl.shadowMap.autoUpdate = false;
 gl.toneMapping = THREE.ACESFilmicToneMapping;
 gl.toneMappingExposure = 1.15;
 gl.outputColorSpace = THREE.SRGBColorSpace;
-stage.appendChild(gl.domElement);
 const css = new CSS3DRenderer();
 css.domElement.className = 'css3d';
 stage.appendChild(css.domElement);
+gl.domElement.className = 'glc';
+stage.appendChild(gl.domElement);   // on top: panels show through holes, so room objects can cover them
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, toneMapped: false });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0908);
 const camera = new THREE.PerspectiveCamera(55, 1, 20, 30000);
@@ -270,6 +272,100 @@ monitor(-(DESK.w / 2 - 290), 0.32); monitor(DESK.w / 2 - 290, -0.32);
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   g.position.set(R.x1 - 450, 0, R.z0 + 450); scene.add(g);
 }
+// ---- the rest of the room: sofa corner, records, door, lamp, neon
+// solids: floor footprints [x0, x1, z0, z1] the player cannot walk through
+const solids = [
+  [-DESK.w / 2, DESK.w / 2, -DESK.d / 2 - 200, DESK.d / 2],
+  [R.x1 - 700, R.x1, R.z0, R.z0 + 700],                       // plant
+];
+const FZ = R.z1;                                              // front wall
+const fabric = std({ color: 0x2c4a47, roughness: 0.95 }), fabric2 = std({ color: 0x35605b, roughness: 0.95 });
+{ // sofa against the front wall, facing the desk
+  const g = new THREE.Group(), w = 2.3 * U, d = 0.95 * U;
+  box(w, 0.26 * U, d, fabric, 0, 0.13 * U + 60, 0, g);
+  box(w, 0.5 * U, 0.24 * U, fabric, 0, 0.5 * U, d / 2 - 0.12 * U, g);
+  for (const sx of [-1, 1]) box(0.2 * U, 0.38 * U, d, fabric, sx * (w / 2 - 0.1 * U), 0.32 * U, 0, g);
+  for (let i = 0; i < 3; i++) box((w - 0.4 * U) / 3 - 20, 0.13 * U, d - 0.3 * U, fabric2, (i - 1) * (w - 0.4 * U) / 3, 0.33 * U, -0.1 * U, g);
+  for (const [x, rz, c] of [[-0.72 * U, 0.25, 0xd27a2c], [0.75 * U, -0.2, 0xe6c27a]]) {
+    const pl = box(0.36 * U, 0.34 * U, 0.12 * U, std({ color: c, roughness: 1 }), x, 0.55 * U, d / 2 - 0.3 * U, g); pl.rotation.set(-0.25, 0, rz);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(50, 60, 50, steel, sx * (w / 2 - 80), 30, sz * (d / 2 - 80), g);
+  g.position.set(0, 0, FZ - d / 2 - 40); scene.add(g);
+  solids.push([-w / 2, w / 2, FZ - d - 40, FZ]);
+}
+{ // coffee table with a turntable and records
+  const g = new THREE.Group(), w = 1.2 * U, d = 0.6 * U, h = 0.42 * U;
+  box(w, 50, d, wood, 0, h - 25, 0, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(40, h - 50, 40, steel, sx * (w / 2 - 60), (h - 50) / 2, sz * (d / 2 - 60), g);
+  box(w - 100, 30, d - 100, wood, 0, 0.12 * U, 0, g);
+  const tt = new THREE.Group();
+  box(800, 110, 620, std({ color: 0x1b1b1c, roughness: 0.4, metalness: 0.5 }), 0, 55, 0, tt);
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(270, 270, 22, 48), std({ color: 0x0d0d0d, roughness: 0.3 })); plat.position.set(-90, 121, 0); tt.add(plat);
+  const lbl = new THREE.Mesh(new THREE.CylinderGeometry(80, 80, 24, 32), std({ color: 0xff6a2a, roughness: 0.6 })); lbl.position.set(-90, 123, 0); tt.add(lbl);
+  const arm = box(18, 18, 420, std({ color: 0xcfcfcf, metalness: 0.9, roughness: 0.25 }), 260, 150, -20, tt); arm.rotation.y = 0.45;
+  tt.position.set(-0.22 * U, h, 0); tt.rotation.y = 0.15; g.add(tt);
+  const sleeves = [0x14213d, 0xe8382b, 0xf2c230, 0x2b2b2b, 0xf4ecd0];
+  sleeves.forEach((c, i) => { const r = box(560, 10, 560, std({ color: c, roughness: 0.7 }), 0.35 * U, h + 5 + i * 11, 0, g); r.rotation.y = (i - 2) * 0.12; });
+  g.position.set(0, 0, FZ - 1.55 * U); scene.add(g);
+  solids.push([-w / 2, w / 2, FZ - 1.55 * U - d / 2, FZ - 1.55 * U + d / 2]);
+}
+{ // record shelf on the right wall: 4x4 cubes full of records
+  const g = new THREE.Group(), n = 4, cell = 0.36 * U, t = 30, W = n * cell + t, dep = 0.4 * U;
+  const shelfMat = std({ color: 0xe9e4da, roughness: 0.7 });
+  for (let i = 0; i <= n; i++) { box(t, W, dep, shelfMat, -W / 2 + i * cell + t / 2, W / 2, 0, g); box(W, t, dep, shelfMat, 0, i * cell + t / 2, 0, g); }
+  const cols = [0xe8382b, 0xf0752a, 0xf2c230, 0xece6d2, 0x14213d, 0x2c4a47, 0x5e1c17, 0x111111, 0x8a6bb8, 0x3f7fbf];
+  for (let cx = 0; cx < n; cx++) for (let cy = 0; cy < n; cy++) {
+    if ((cx * 7 + cy * 3) % 5 === 0) continue;
+    let x = -W / 2 + cx * cell + t + 20; const end = x + cell - t - 40 - Math.random() * 120;
+    while (x < end) {
+      const r = box(14, cell - t - 30, dep - 40, std({ color: cols[Math.floor(Math.random() * cols.length)], roughness: 0.8 }), x, cy * cell + t + (cell - t - 30) / 2, 0, g, false);
+      r.rotation.z = (Math.random() - 0.5) * 0.06; x += 16 + Math.random() * 6;
+    }
+  }
+  g.rotation.y = -Math.PI / 2; g.position.set(R.x1 - dep / 2 - 10, 0, 2.15 * U); scene.add(g);
+  solids.push([R.x1 - dep, R.x1, 2.15 * U - W / 2, 2.15 * U + W / 2]);
+}
+{ // door on the left wall
+  const z = 2.75 * U, dw = 0.9 * U, dh = 2.05 * U, frame = std({ color: 0x15110e, roughness: 0.5 });
+  box(40, dh, dw, std({ color: 0x5a3a22, roughness: 0.6 }), R.x0 + 22, dh / 2, z, scene, false);
+  for (let i = 0; i < 2; i++) box(10, dh * 0.38, dw * 0.7, std({ color: 0x4a2f1b, roughness: 0.6 }), R.x0 + 46, dh * (0.28 + i * 0.44), z, scene, false);
+  box(70, dh + 60, 60, frame, R.x0 + 35, (dh + 60) / 2, z - dw / 2 - 30, scene, false);
+  box(70, dh + 60, 60, frame, R.x0 + 35, (dh + 60) / 2, z + dw / 2 + 30, scene, false);
+  box(70, 60, dw + 120, frame, R.x0 + 35, dh + 30, z, scene, false);
+  const kn = new THREE.Mesh(new THREE.SphereGeometry(32, 16, 12), std({ color: 0xc9a227, metalness: 0.9, roughness: 0.3 })); kn.position.set(R.x0 + 80, 0.95 * U, z - dw / 2 + 120); scene.add(kn);
+}
+{ // floor lamp in the corner next to the sofa
+  const x = R.x0 + 0.45 * U, z = FZ - 0.45 * U, h = 1.6 * U;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(190, 220, 40, 32), steel); base.position.set(x, 20, z); scene.add(base);
+  box(28, h, 28, steel, x, h / 2, z, scene);
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(220, 300, 380, 32, 1, true), std({ color: 0xf1e2c4, emissive: 0xffc27a, emissiveIntensity: 0.6, side: THREE.DoubleSide, roughness: 0.9 }));
+  sh.position.set(x, h + 100, z); scene.add(sh);
+  const l = new THREE.PointLight(0xffc27a, 1.6, 3.4 * U, 0); l.position.set(x, h + 60, z); scene.add(l);
+  solids.push([x - 250, x + 250, z - 250, z + 250]);
+}
+{ // neon sign above the sofa
+  const nt = tex(1024, 320, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.font = '700 170px Comfortaa, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [b, a] of [[40, 0.35], [18, 0.6], [6, 1]]) { g.shadowColor = '#ff3d8b'; g.shadowBlur = b; g.strokeStyle = `rgba(255,120,180,${a})`; g.lineWidth = 10; g.strokeText('Acid', w / 2, h / 2); }
+    g.shadowBlur = 0; g.lineWidth = 4; g.strokeStyle = '#fff0f6'; g.strokeText('Acid', w / 2, h / 2);
+  });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5 * U, 0.47 * U), new THREE.MeshBasicMaterial({ map: nt, transparent: true, toneMapped: false }));
+  sign.position.set(0, 1.75 * U, FZ - 8); sign.rotation.y = Math.PI; scene.add(sign);
+  const pl = new THREE.PointLight(0xff3d8b, 0.9, 2.6 * U, 0); pl.position.set(0, 1.7 * U, FZ - 300); scene.add(pl);
+}
+{ // second pendant over the sofa corner
+  const x = 0, z = FZ - 1.5 * U, y = R.h - 0.7 * U;
+  box(8, R.h - y, 8, steel, x, (R.h + y) / 2, z, scene, false);
+  const shade = new THREE.Mesh(new THREE.SphereGeometry(230, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), std({ color: 0xc4552d, roughness: 0.5, side: THREE.DoubleSide }));
+  shade.position.set(x, y - 120, z); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(60, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe6bd })); bulb.position.set(x, y - 150, z); scene.add(bulb);
+  const l = new THREE.PointLight(0xffd2a0, 1.4, 4 * U, 0); l.position.set(x, y - 220, z); scene.add(l);
+}
+{ // second rug in the sofa corner
+  const r2 = plane(2.6 * U, 1.7 * U, std({ map: rugTex, roughness: 1 }), 0, 3, FZ - 1.45 * U, -Math.PI / 2);
+  r2.material = std({ map: rugTex, roughness: 1, color: 0x9ab0c8 });
+}
 // pendant lamp + key light on the desk
 {
   const y = R.h - 0.62 * U, z = 0.1 * U;
@@ -314,12 +410,13 @@ function mount(m, dropIn) {
   measure.removeChild(el);
   const group = new THREE.Group();
   const obj = new CSS3DObject(el); obj.position.z = 1; group.add(obj);
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeMat); hole.position.z = 1; group.add(hole);
   const c = CATALOG[m.type], T = 70;
   const body = new THREE.Mesh(new THREE.BoxGeometry(w + 10, h + 10, T), std({ color: c.body, roughness: 0.45, metalness: c.metal }));
   body.position.z = -T / 2; body.castShadow = body.receiveShadow = true; body.userData.machine = m;
   group.add(body);
   scene.add(group);
-  m.g = { group, el, body, w, h, T, tilt: 0, target: new THREE.Vector3(), drop: dropIn };
+  m.g = { group, el, obj, hole, body, w, h, T, tilt: 0, target: new THREE.Vector3(), drop: dropIn };
   el.classList.toggle('muted', m.muted);
   // a first click on a machine you are not standing at walks you there instead of pressing something
   let swallow = false;
@@ -330,7 +427,7 @@ function mount(m, dropIn) {
 function unmount(m) {
   scene.remove(m.g.group);
   m.g.el.remove();                       // CSS3DObject only cleans up when removed directly, not via its parent
-  m.g.body.geometry.dispose(); m.g.body.material.dispose();
+  m.g.body.geometry.dispose(); m.g.body.material.dispose(); m.g.hole.geometry.dispose();
 }
 function layout() {
   const ms = S.machines;
@@ -430,7 +527,8 @@ function zoomAnimated(z) {
 function applyLook() { camera.quaternion.copy(qFrom(view.yaw, view.pitch)); dirty = true; }
 
 // pointer: drag to look, click shelf boxes or machine bodies
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), canvas = gl.domElement, tip = $('#tip');
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), canvas = stage, tip = $('#tip');
+const onPanel = e => !!e.target.closest?.('.m3d');
 let drag = null, hover = null;
 function pick(e) {
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -453,12 +551,14 @@ function setHover(o, e) {
   } else tip.hidden = true;
 }
 canvas.addEventListener('pointerdown', e => {
+  if (onPanel(e) || drag) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch, moved: false };
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch, moved: false };
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', e => {
-  if (!drag) { if (e.pointerType === 'mouse') setHover(pick(e), e); return; }
+  if (!drag) { if (e.pointerType === 'mouse') setHover(onPanel(e) ? null : pick(e), e); return; }
+  if (e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (pinch) return;
   if (view.focus && view.zoom > 1.01 && !view.anim) {
@@ -472,12 +572,13 @@ canvas.addEventListener('pointermove', e => {
   }
   if (drag.moved) {
     const k = 1.6 / innerHeight * THREE.MathUtils.degToRad(camera.fov) * 1.2;
-    view.yaw = THREE.MathUtils.clamp(drag.yaw + dx * k, -1.5, 1.5);
+    view.yaw = drag.yaw + dx * k;
     view.pitch = THREE.MathUtils.clamp(drag.pitch + dy * k, -1.45, 0.9);
     applyLook();
   }
 });
 canvas.addEventListener('pointerup', e => {
+  if (drag && e.pointerId !== drag.id) return;
   const d = drag; drag = null; canvas.style.cursor = hover ? 'pointer' : 'grab';
   if (!d || d.moved) return;
   const o = pick(e);
@@ -486,15 +587,14 @@ canvas.addEventListener('pointerup', e => {
 });
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => {
+  if (onPanel(e)) {   // over a panel: plain wheel belongs to the knobs, pinch/ctrl+wheel zooms
+    if (!view.focus || !e.ctrlKey) return;
+    e.preventDefault(); zoomTo(view.zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); return;
+  }
   e.preventDefault();
   if (view.focus) { zoomTo(view.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); return; }
   if (view.anim) toFree();
   walk(0, -Math.sign(e.deltaY) * 180);
-}, { passive: false });
-// trackpad pinch / ctrl+wheel over a panel zooms too (plain wheel stays with the knobs)
-css.domElement.addEventListener('wheel', e => {
-  if (!view.focus || !e.ctrlKey) return;
-  e.preventDefault(); zoomTo(view.zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
 }, { passive: false });
 
 // two-finger pinch & pan, anywhere (also on top of a panel)
@@ -535,26 +635,48 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 
 // walking
 const keys = new Set();
+const BODY = 230;
+const blocked = (x, z) => x < R.x0 + BODY || x > R.x1 - BODY || z < R.z0 + BODY || z > R.z1 - BODY ||
+  solids.some(b => x > b[0] - BODY && x < b[1] + BODY && z > b[2] - BODY && z < b[3] + BODY);
 function walk(strafe, fwd) {
   const p = camera.position, s = Math.sin(view.yaw), c = Math.cos(view.yaw);
-  p.x += -s * fwd + c * strafe; p.z += -c * fwd - s * strafe;
-  p.x = THREE.MathUtils.clamp(p.x, R.x0 + 400, R.x1 - 400);
-  p.z = THREE.MathUtils.clamp(p.z, DESK.d / 2 + 250, R.z1 - 400);
-  p.y += (EYE - p.y) * 0.25;
+  const dx = -s * fwd + c * strafe, dz = -c * fwd - s * strafe, stuck = blocked(p.x, p.z);
+  if (stuck || !blocked(p.x + dx, p.z)) p.x += dx;   // slide along walls and furniture
+  if (stuck || !blocked(p.x, p.z + dz)) p.z += dz;
+  p.x = THREE.MathUtils.clamp(p.x, R.x0 + BODY, R.x1 - BODY);
+  p.z = THREE.MathUtils.clamp(p.z, R.z0 + BODY, R.z1 - BODY);
+  p.y += (EYE - p.y) * 0.2;
   dirty = true;
 }
-const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
+const TURN = { ArrowLeft: 1, KeyQ: 1, ArrowRight: -1, KeyE: -1 };
+let joyV = null;
+{ // touch joystick
+  const joy = $('#joy'), kn = joy.querySelector('i');
+  const upd = e => {
+    const r = joy.getBoundingClientRect(), R0 = r.width / 2 - 18;
+    let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+    const l = Math.hypot(dx, dy); if (l > R0) { dx *= R0 / l; dy *= R0 / l; }
+    kn.style.transform = `translate(${dx}px,${dy}px)`;
+    joyV = { x: dx / R0, y: -dy / R0 };
+  };
+  joy.addEventListener('pointerdown', e => { e.stopPropagation(); joy.setPointerCapture(e.pointerId); if (view.focus || view.anim) toFree(); upd(e); });
+  joy.addEventListener('pointermove', e => { if (joy.hasPointerCapture(e.pointerId)) upd(e); });
+  const end = () => { joyV = null; kn.style.transform = ''; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
 const typing = e => e.target.matches('input,textarea,select,[role=slider],.knob');
 addEventListener('keydown', e => {
   if (typing(e)) return;
-  if (MOVE[e.code]) { e.preventDefault(); if (view.focus || view.anim) toFree(); keys.add(e.code); }
+  if (MOVE[e.code] || TURN[e.code]) { e.preventDefault(); if (view.focus || view.anim) toFree(); keys.add(e.code); }
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
   else if (e.code === 'Escape') goHome();
   else if (/^Digit[1-6]$/.test(e.code)) { const m = S.machines[+e.code.slice(5) - 1]; if (m) focusOn(m); }
   else if (e.code === 'KeyR') goShelf();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
   else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => { keys.delete(e.code); if (e.key === 'Shift') keys.delete('Shift'); });
 addEventListener('blur', () => keys.clear());
 
 // ---------------------------------------------------------------- loop
@@ -563,10 +685,13 @@ const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (keys.size) {
-    let sx = 0, fz = 0;
-    for (const k of keys) { sx += MOVE[k][0]; fz += MOVE[k][1]; }
-    walk(sx * 1.6 * U * dt, fz * 1.6 * U * dt);
+    let sx = 0, fz = 0, tr = 0;
+    for (const k of keys) { if (MOVE[k]) { sx += MOVE[k][0]; fz += MOVE[k][1]; } if (TURN[k]) tr += TURN[k]; }
+    const sp = (keys.has('Shift') ? 3 : 1.5) * U * dt;
+    if (tr) { view.yaw += tr * 1.9 * dt; applyLook(); }
+    if (sx || fz) walk(sx * sp, fz * sp);
   }
+  if (joyV) { const sp = 1.7 * U * dt * Math.min(1, Math.hypot(joyV.x, joyV.y) * 1.2); walk(joyV.x * sp * 0.8, joyV.y * sp); }
   const a = view.anim;
   if (a) {
     const t = Math.min(1, (now - a.t0) / a.ms), k = ease(t);
@@ -593,10 +718,22 @@ function loop(now) {
     }
   }
   if (dirty) {
+    cullPanels();
     gl.render(scene, camera); css.render(scene, camera); dirty = false;
     if (firstFrame) { firstFrame = false; $('#loading').remove(); }
   }
   requestAnimationFrame(loop);
+}
+const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
+function cullPanels() {
+  camera.updateMatrixWorld();
+  pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(pm);
+  for (const m of [...S.machines, ...leaving]) {
+    const g = m.g; if (!g) continue;
+    sph.center.copy(g.group.position); sph.radius = Math.max(g.w, g.h) * 0.75 * g.group.scale.x;
+    g.obj.visible = frustum.intersectsSphere(sph);
+  }
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -664,7 +801,7 @@ function updateHud() {
     fbar.querySelector('[data-a=left]').disabled = S.machines.indexOf(m) === 0;
     fbar.querySelector('[data-a=right]').disabled = S.machines.indexOf(m) === S.machines.length - 1;
   }
-  $('#home').classList.toggle('on', !m);
+  document.body.classList.toggle('focused', !!m);
 }
 fbar.querySelector('[data-a=mute]').onclick = () => { const m = view.focus; if (!m) return; m.muted = !m.muted; m.applyVol(); m.g.el.classList.toggle('muted', m.muted); S.saveSoon(); updateHud(); };
 fbar.querySelector('[data-a=left]').onclick = () => view.focus && moveMachine(view.focus, -1);
@@ -740,4 +877,4 @@ resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { focusOn, goHome, goShelf, camera, view };
+window.__studio3d = { focusOn, goHome, goShelf, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
