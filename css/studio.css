@@ -44,6 +44,7 @@ html,body.room{height:100%;overflow:hidden;overscroll-behavior:none}
 .focusbar{left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:6px;border-radius:12px;background:#0b0908cc;backdrop-filter:blur(8px);border:1px solid #ffffff1a;max-width:calc(100vw - 20px)}
 .focusbar[hidden]{display:none}
 html,body.room,.css3d .m3d{touch-action:none}
+html:has(.dlg),html:has(.dlg) body{touch-action:pan-y}
 .zoom{display:flex;align-items:center;gap:2px;flex:none}
 .hud .zoom button{width:44px;padding:0;font-size:20px}
 .zl{flex:none;min-width:52px;text-align:center;font:14px 'Share Tech Mono',monospace}
@@ -461,7 +462,8 @@ body:has(#focusbar:not([hidden])) .hint{display:none}
 .tape .ed .er{flex:none;width:170px;color:#eee;background:linear-gradient(#4a4c50,#2c2e31)!important;box-shadow:0 3px 0 #111}
 
 /* ---------------- dialogs ---------------- */
-.dlg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0009;padding:16px}
+.dlg{position:fixed;inset:0;z-index:50;display:flex;background:#0009;padding:16px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.dlg .dlgbox{margin:auto}
 .dlgbox{background:#1d1916;color:#f2ebe2;border:1px solid #ffffff22;border-radius:14px;padding:20px 22px;max-width:420px;width:100%;box-shadow:0 20px 60px #000c;font:16px/1.45 Archivo,sans-serif}
 .dlgbox.wide{max-width:900px}
 .dlgbox h2{margin:0 0 4px;font:400 20px Michroma,sans-serif}
@@ -484,3 +486,18 @@ body:has(#focusbar:not([hidden])) .hint{display:none}
 .dlgbox .fmt input{width:18px;height:18px;accent-color:#ff6a2a}
 .dlgbox .fn{flex:1;min-width:200px;height:44px;border-radius:10px;border:1px solid #ffffff2a;background:#120f0d;color:#f2ebe2;font:16px Archivo,sans-serif;padding:0 12px}
 .dlgbox .note{min-height:1.4em;margin:10px 0 0;font-size:14px;color:#ffc58a}
+@media(max-width:700px),(max-height:620px){
+  .dlg{padding:8px}
+  .dlgbox{padding:14px}
+  .dlgbox h2{font-size:16px}
+  .dlgbox .sub{font-size:13px;margin-bottom:8px}
+  .twave{height:110px}
+  .dlgbox .row{margin-top:10px;gap:8px}
+  .dlgbox .note:empty{display:none}
+}
+@media(max-width:700px){
+  .dlgbox .row button{flex:1 1 100%}
+  .dlgbox .fn{min-width:0;flex-basis:100%}
+}
+.ed-dlg .dlgb{position:sticky;bottom:-22px;margin:12px -22px -20px;padding:10px 22px 14px;background:#1d1916;border-top:1px solid #ffffff14;border-radius:0 0 14px 14px}
+@media(max-width:700px),(max-height:620px){.ed-dlg .dlgb{bottom:-8px;margin:10px -14px -14px;padding:8px 14px 10px}}

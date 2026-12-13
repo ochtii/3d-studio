@@ -971,7 +971,7 @@ let pinch = null;
 S.gesture = false; S.gestureUntil = 0;
 const ptsArr = () => [...pts.values()];
 document.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'touch') return;
+  if (e.pointerType !== 'touch' || e.target.closest?.('.dlg')) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target });
   if (pts.size === 2 && view.focus) {
     const [a, b] = ptsArr();
