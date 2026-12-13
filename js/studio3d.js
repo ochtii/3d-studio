@@ -119,6 +119,57 @@ const rugTex = tex(1024, 640, (g, w, h) => {
   }
   grain(g, w, h, 26);
 });
+// the rug in front of the console: a big bong and the studio name woven in.
+// The rug is a runner along the room, so the design is drawn upright for someone standing in front of the console:
+// P space is 1280 wide (left -> right) x 2048 long (console end -> room end).
+const heislTex = tex(2048, 1280, (g, W) => {
+  g.setTransform(0, 1, -1, 0, W, 0);
+  const w = 1280, h = 2048, ink = '#140e0c', gold = '#e6c27a', orange = '#d27a2c', deep = '#4a1512';
+  g.fillStyle = deep; g.fillRect(0, 0, w, h);
+  [['#140e0c', 0], ['#d27a2c', 44], ['#4a1512', 70], ['#e6c27a', 92], ['#4a1512', 104]].forEach(([c, i]) => { g.strokeStyle = c; g.lineWidth = 22; g.strokeRect(i + 11, i + 11, w - 2 * i - 22, h - 2 * i - 22); });
+  for (let y = 600; y < h - 160; y += 64) { g.fillStyle = (y / 64) % 2 ? orange : gold; for (const x of [170, w - 170]) { g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x + 18, y); g.lineTo(x, y + 18); g.lineTo(x - 18, y); g.fill(); } }
+  // the bong, big and upright: beaker base, long tube, ice notches, mouthpiece, downstem with bowl, smoke
+  const cx = w / 2, top = 700, base = h - 190, th = 92, bh = 255;
+  const shape = () => {
+    g.beginPath();
+    g.moveTo(cx - th, top + 40); g.lineTo(cx - th, base - 470);
+    g.quadraticCurveTo(cx - th, base - 380, cx - bh * 0.8, base - 210); g.quadraticCurveTo(cx - bh * 1.1, base - 60, cx - bh, base);
+    g.lineTo(cx + bh, base); g.quadraticCurveTo(cx + bh * 1.1, base - 60, cx + bh * 0.8, base - 210); g.quadraticCurveTo(cx + th, base - 380, cx + th, base - 470);
+    g.lineTo(cx + th, top + 40); g.quadraticCurveTo(cx + th + 32, top, cx + th + 32, top - 14); g.lineTo(cx - th - 32, top - 14); g.quadraticCurveTo(cx - th - 32, top, cx - th, top + 40);
+    g.closePath();
+  };
+  g.lineJoin = 'round';
+  shape(); g.lineWidth = 50; g.strokeStyle = ink; g.stroke();
+  shape(); g.fillStyle = orange; g.fill();
+  shape(); g.lineWidth = 18; g.strokeStyle = gold; g.stroke();
+  g.save(); shape(); g.clip(); g.fillStyle = '#9c3b17'; g.beginPath(); g.moveTo(0, base - 150); g.quadraticCurveTo(cx, base - 200, w, base - 150); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.restore();   // water
+  for (const [x, y, r] of [[cx - 90, base - 80, 22], [cx + 60, base - 110, 16], [cx - 10, base - 50, 12], [cx + 140, base - 60, 18], [cx - 160, base - 40, 14]]) { g.strokeStyle = gold; g.lineWidth = 7; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+  for (const y of [top + 300, top + 340]) { g.fillStyle = ink; g.fillRect(cx - th - 14, y, 30, 14); g.fillRect(cx + th - 16, y, 30, 14); }                 // ice notches
+  g.save(); g.translate(cx + th + 6, 960); g.rotate(-0.72);                                                                                       // downstem + bowl
+  g.fillStyle = ink; g.fillRect(-30, -40, 60, 290); g.fillStyle = gold; g.fillRect(-14, -30, 28, 270);
+  g.fillStyle = ink; g.beginPath(); g.moveTo(-86, 270); g.lineTo(86, 270); g.lineTo(44, 356); g.lineTo(-44, 356); g.fill();
+  g.fillStyle = gold; g.beginPath(); g.moveTo(-68, 280); g.lineTo(68, 280); g.lineTo(35, 342); g.lineTo(-35, 342); g.fill();
+  g.restore();
+  g.strokeStyle = gold; g.lineWidth = 14; g.lineCap = 'round';                                                                                           // smoke curls
+  for (const [ox, k] of [[-40, 1], [50, -1]]) { g.beginPath(); g.moveTo(cx + ox, top - 50); for (let i = 1; i <= 4; i++) g.quadraticCurveTo(cx + ox + k * 70, top - 50 - i * 40 + 20, cx + ox, top - 50 - i * 40); g.stroke(); }
+  // the name across the rug, over the bong like a logo
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const word = (t, y, size, spacing, max) => {
+    g.font = `${size}px "Archivo Black", sans-serif`;
+    if ('letterSpacing' in g) g.letterSpacing = spacing + 'px';
+    const sc = Math.min(1, max / g.measureText(t).width);
+    g.save(); g.translate(cx, y); g.scale(sc, 1);
+    g.lineWidth = size * 0.2; g.strokeStyle = ink; g.strokeText(t, 0, 0);
+    g.fillStyle = gold; g.fillText(t, 0, 0); g.restore();
+  };
+  g.fillStyle = ink; g.fillRect(150, 1305, w - 300, 330);
+  g.strokeStyle = orange; g.lineWidth = 10; g.strokeRect(166, 1321, w - 332, 298);
+  word('HEISL', 1420, 230, 22, w - 420);
+  word('PRODUCTIONS', 1560, 96, 14, w - 420);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  grain(g, W, 1280, 30);
+});
 const nightTex = tex(512, 440, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#060a1c'); gr.addColorStop(0.7, '#1d1740'); gr.addColorStop(1, '#3a2346');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -181,7 +232,7 @@ box(RW, 140, 30, skirt, RCX, 70, R.z0 + 15, scene, false);
 box(30, 140, RD, skirt, R.x0 + 15, 70, RCZ, scene, false);
 box(30, 140, RD, skirt, R.x1 - 15, 70, RCZ, scene, false);
 // rug
-const rug = plane(2.4 * U, 1.5 * U, std({ map: rugTex, roughness: 1 }), 0, 3, DESK.d / 2 + 0.55 * U, -Math.PI / 2);
+const rug = plane(2.4 * U, 1.5 * U, std({ map: heislTex, roughness: 1 }), 0, 3, DESK.d / 2 + 0.55 * U, -Math.PI / 2);
 rug.rotation.z = Math.PI / 2;
 // window on the left wall
 for (const z of [0.9 * U, 3.2 * U]) {
