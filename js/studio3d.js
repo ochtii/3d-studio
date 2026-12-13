@@ -1,6 +1,7 @@
 // 3D studio room: three.js WebGL for the room, CSS3D for the playable machine panels
 import * as THREE from 'three';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+import { createHands } from './hands.js';
 
 const S = window.Studio;
 // canvas textures below use the page fonts, so load them first (but never wait long)
@@ -46,6 +47,7 @@ const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blend
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0908);
 const camera = new THREE.PerspectiveCamera(55, 1, 20, 30000);
+const hands = createHands({ scene, camera });
 
 // ---------------------------------------------------------------- textures
 function tex(w, h, draw, rep) {
@@ -234,8 +236,9 @@ function monitor(x, rot) {
   g.position.set(x, DESK.y, -DESK.d / 2 + 330); g.rotation.y = rot;
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(g);
+  return g;
 }
-monitor(-(MIXW / 2 - 290), 0.32); monitor(MIXW / 2 - 290, -0.32);
+const MONS = [monitor(-(MIXW / 2 - 290), 0.32), monitor(MIXW / 2 - 290, -0.32)];
 // plant in the corner
 {
   const g = new THREE.Group();
@@ -463,8 +466,13 @@ const BONGS = {
   bamboo: { name: 'Bambus', wood: true },
   acryl: { name: 'Acryl', glass: 0xe8402c, opaque: true },
   double: { name: 'Doppelkammer', glass: 0xffc46a },
+  ice: { name: 'Eis', glass: 0xa8f0ff },
+  ceramic: { name: 'Keramik', ceramic: true },
+  mini: { name: 'Mini', glass: 0xff8fc8, small: true },
+  perc: { name: 'Perkolator', glass: 0x5fd0c0 },
 };
 const BONG_TYPES = Object.keys(BONGS);
+const BONG_DEFAULT = { desk: 'classic', shelf: BONG_TYPES.slice(1) };
 const smokeTex = tex(128, 128, (g, w, h) => {
   const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
   gr.addColorStop(0, 'rgba(235,235,230,0.9)'); gr.addColorStop(0.45, 'rgba(220,220,215,0.35)'); gr.addColorStop(1, 'rgba(210,210,205,0)');
@@ -473,6 +481,7 @@ const smokeTex = tex(128, 128, (g, w, h) => {
 function makeBong(type) {
   const c = BONGS[type], g = new THREE.Group(), parts = [];
   const glass = c.wood ? std({ color: 0xc9a45c, roughness: 0.7 })
+    : c.ceramic ? new THREE.MeshPhysicalMaterial({ color: 0x18181c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 })
     : new THREE.MeshPhysicalMaterial({ color: c.glass, transparent: true, opacity: c.opaque ? 0.82 : 0.34, roughness: 0.06, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
   const V2 = (r, y) => new THREE.Vector2(r, y);
   // outer profile (radius, height) and the height of the chamber that fills with smoke
@@ -483,35 +492,55 @@ function makeBong(type) {
     bamboo: [V2(0, 0), V2(66, 0), V2(66, 560), V2(60, 570)],
     acryl: [V2(0, 0), V2(64, 0), V2(64, 20), V2(58, 380), V2(64, 400), V2(60, 406)],
     double: [V2(0, 0), V2(90, 0), V2(100, 90), V2(80, 190), V2(40, 230), V2(86, 300), V2(90, 380), V2(40, 440), V2(38, 690), V2(48, 720), V2(44, 728)],
+    ice: [V2(0, 0), V2(112, 0), V2(116, 20), V2(72, 160), V2(52, 220), V2(50, 820), V2(60, 860), V2(56, 870)],
+    ceramic: [V2(0, 0), V2(92, 0), V2(108, 60), V2(114, 160), V2(90, 260), V2(46, 330), V2(42, 520), V2(54, 550), V2(50, 560)],
+    mini: [V2(0, 0), V2(62, 0), V2(66, 14), V2(72, 80), V2(58, 140), V2(30, 172), V2(28, 330), V2(36, 350), V2(33, 356)],
+    perc: [V2(0, 0), V2(86, 0), V2(90, 20), V2(86, 200), V2(50, 250), V2(48, 800), V2(58, 840), V2(54, 850)],
   }[type];
   const top = prof[prof.length - 1].y, tubeR = prof[prof.length - 2].x - 6;
   const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), glass); g.add(body); parts.push(body);
+  const gold = std({ color: 0xd8a640, metalness: 0.9, roughness: 0.28 });
+  if (c.ceramic) for (const [y, r] of [[60, 108], [200, 110], [540, 52]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 6, 8, 40), gold); t.rotation.x = Math.PI / 2; t.position.y = y; g.add(t); parts.push(t); }
+  if (type === 'ice') for (let i = 0; i < 3; i++) {          // ice pinches: three glass pins poking into the tube
+    const a = i * Math.PI * 2 / 3, pin = new THREE.Mesh(new THREE.CylinderGeometry(9, 4, 40, 10), glass);
+    pin.position.set(Math.cos(a) * 36, 480, Math.sin(a) * 36); pin.rotation.z = Math.PI / 2; pin.rotation.y = -a; g.add(pin); parts.push(pin);
+  }
+  if (type === 'perc') {                                    // showerhead perc halfway up the tube
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 12, 28), glass); disk.position.y = 480; g.add(disk); parts.push(disk);
+    const dt = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 170, 12), glass); dt.position.y = 400; g.add(dt); parts.push(dt);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, sl = new THREE.Mesh(new THREE.BoxGeometry(18, 4, 4), new THREE.MeshBasicMaterial({ color: 0x1f6a60 })); sl.position.set(Math.cos(a) * 30, 474, Math.sin(a) * 30); sl.rotation.y = -a; g.add(sl); }
+  }
   if (c.wood) for (const y of [150, 330, 500]) { const r = new THREE.Mesh(new THREE.TorusGeometry(66, 7, 8, 32), std({ color: 0x8a6a30, roughness: 0.7 })); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); parts.push(r); }
   // water in the base
   const wr = prof.slice(1, 3).reduce((a, v) => Math.max(a, v.x), 0) - 12;
   const water = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(wr, 120), Math.min(wr, 120), 110, 32), new THREE.MeshStandardMaterial({ color: 0x5aa0c8, transparent: true, opacity: c.wood || c.opaque ? 0 : 0.45, depthWrite: false }));
-  water.position.y = 62; g.add(water);
+  water.position.y = 62; if (c.small) { water.scale.y = 0.6; water.position.y = 40; } g.add(water);
   // smoke column inside the tube (invisible until you pull)
   const smoke = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR * 1.6, top - 140, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xeeeeea, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   smoke.position.y = 120 + (top - 140) / 2; g.add(smoke);
   // downstem + bowl with an ember
   const metal = std({ color: 0xb9b9b9, metalness: 0.9, roughness: 0.3 });
+  const sk = c.small ? 0.62 : 1;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 190, 12), c.wood ? metal : glass);
-  stem.position.set(0, 150, 70); stem.rotation.x = 0.8; g.add(stem); parts.push(stem);
+  stem.position.set(0, 150 * sk, 70 * sk); stem.rotation.x = 0.8; stem.scale.setScalar(sk); g.add(stem); parts.push(stem);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(34, 14, 50, 20, 1, true), metal);
-  bowl.position.set(0, 222, 140); bowl.rotation.x = 0.8; g.add(bowl); parts.push(bowl);
+  bowl.position.set(0, 222 * sk, 140 * sk); bowl.rotation.x = 0.8; bowl.scale.setScalar(sk); g.add(bowl); parts.push(bowl);
   const ember = new THREE.Mesh(new THREE.SphereGeometry(22, 16, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, emissive: 0xff5a10, emissiveIntensity: 0, roughness: 1 }));
-  ember.position.set(0, 236, 150); ember.scale.y = 0.5; g.add(ember);
+  ember.position.set(0, 236 * sk, 150 * sk); ember.scale.set(sk, 0.5 * sk, sk); g.add(ember);
   const bubbles = [];
   for (let i = 0; i < 10; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(8 + Math.random() * 8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff3ff, transparent: true, opacity: 0 })); b.position.set(rnd(-40, 40), 20, rnd(-40, 40)); g.add(b); bubbles.push(b); }
   for (const o of parts) { o.castShadow = true; o.userData.bong = type; }
-  g.userData = { type, top, water, smoke, ember, bubbles, parts };
+  // where a hand holds it: around the neck, a bit above the middle
+  const gripY = top * (c.small ? 0.66 : 0.6);
+  let gripR = prof[0].x;
+  for (let i = 0; i < prof.length - 1; i++) if (prof[i].y <= gripY && prof[i + 1].y >= gripY) gripR = prof[i].x + (prof[i + 1].x - prof[i].x) * (gripY - prof[i].y) / Math.max(1, prof[i + 1].y - prof[i].y);
+  g.userData = { type, top, water, smoke, ember, bubbles, parts, bowl: new THREE.Vector3(0, 236 * sk, 150 * sk), gripY, gripR };
   return g;
 }
 const DESK_BONG = new THREE.Vector3(MIXW / 2 - 700, DESK.y, DESK.d / 2 - 420);
-const shelfSlot = i => new THREE.Vector3((i - 2) * 680, SHELF_Y, R.z0 + 175);
+const shelfSlot = i => new THREE.Vector3((i - 4) * 640, SHELF_Y, R.z0 + 175);
 const bongs = {};                       // type -> group
-const bongState = { desk: 'classic', shelf: ['beaker', 'bubble', 'bamboo', 'acryl', 'double'] };
+const bongState = { desk: BONG_DEFAULT.desk, shelf: [...BONG_DEFAULT.shelf] };
 const bongMeshes = [];
 for (const t of BONG_TYPES) { const g = bongs[t] = makeBong(t); scene.add(g); bongMeshes.push(...g.userData.parts); }
 function placeBongs(animate) {
@@ -523,14 +552,16 @@ function placeBongs(animate) {
 function swapBong(type) {
   const i = bongState.shelf.indexOf(type);
   if (i < 0 || smoking) return;
+  const g = bongs[type], from = g.position.clone();
+  hands.reach(() => (g.position.distanceTo(from) < 400 ? g.position : from).clone().add(new THREE.Vector3(0, g.userData.gripY, 0)), 600);
   bongState.shelf[i] = bongState.desk; bongState.desk = type;
   placeBongs(true); S.saveSoon();
   toast(`${BONGS[type].name} steht jetzt am Tisch`);
 }
-S.saveExtra = () => ({ bongs: bongState });
+S.saveExtra = () => ({ bongs: bongState, hands: hands.enabled });
 
 // smoking: lean in, pull (ember, bubbles, smoke), exhale, then ~15 s high
-let smoking = null;
+let smoking = null, holdSmoke = null;
 const high = { start: 0, until: 0 };
 const HIGH_MS = 15000;
 function highK(now) {
@@ -542,9 +573,11 @@ function smoke() {
   const g = bongs[bongState.desk], now = performance.now();
   const back = { pos: camera.position.clone(), q: camera.quaternion.clone(), focus: view.focus };
   view.focus = null; updateHud();
+  if (g.userData.target) { g.position.copy(g.userData.target); g.updateMatrixWorld(); }   // still flying in from the shelf: land it first
   const mouth = g.position.clone().add(new THREE.Vector3(0, g.userData.top, 0));
-  const eye = mouth.clone().add(new THREE.Vector3(-60, 150, 230));
-  flyTo(eye, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, mouth.clone().add(new THREE.Vector3(0, -260, 0)), new THREE.Vector3(0, 1, 0))), 800);
+  const eye = mouth.clone().add(new THREE.Vector3(-40, 110, 330));
+  const look = g.localToWorld(g.userData.bowl.clone()).lerp(g.position.clone().setY(g.position.y + g.userData.gripY), 0.5);   // down the tube towards the bowl, where the hands are
+  flyTo(eye, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, look, new THREE.Vector3(0, 1, 0))), 800);
   smoking = { g, t0: now + 800, back };
   bubbleSound(now / 1000);
 }
@@ -582,6 +615,7 @@ function stepBongs(now, dt) {
     if (d > 1) { const k = 1 - Math.exp(-dt * 5); g.position.lerp(tg, k); g.position.y += Math.min(d, 600) * 0.06 * Math.sin(Math.min(1, d / 2000) * Math.PI); busy = true; gl.shadowMap.needsUpdate = true; }
     else if (d > 0) g.position.copy(tg);
   }
+  if (smoking && holdSmoke != null) smoking.t0 = now - holdSmoke * 1000;   // test hook: freeze the pull at a moment
   if (smoking) {
     const u = smoking.g.userData, t = (now - smoking.t0) / 1000;
     busy = true;
@@ -727,7 +761,7 @@ function mountMixer() {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(W + 60, 210), std({ map: bridgeTex, roughness: 0.5 }));
   plate.position.set(0, DESK.y + bh - 112, backZ - 20 + 1); scene.add(plate);
   for (const o of [wedge, ...cheeks, pad, bridge]) { o.castShadow = o.receiveShadow = true; o.userData.machine = MIX; scene.add(o); MIX.parts.push(o); }
-  MIX.g = { group, el, obj, hole, body: wedge, w, h, T: 0, tilt: t, target, rotX: group.rotation.x, jackZ: bridge.position.z - bd / 2 - 2 };
+  MIX.g = { group, el, obj, hole, body: wedge, w, h, T: 0, tilt: t, target, rotX: group.rotation.x, jackZ: bridge.position.z - bd / 2 - 2, bw: W + 80 };
   // a first click on the console when you are not at it walks you there
   let swallow = false;
   el.addEventListener('pointerdown', e => { if (view.focus !== MIX) { swallow = true; e.stopPropagation(); e.preventDefault(); focusOn(MIX); } }, true);
@@ -764,37 +798,179 @@ function mountTape() {
   MIX.parts.push(body);
   catchFirstClick(el, TAPE);
 }
-// cables: from every output of every device on the desk, over the back edge, along the floor, up into the console
+// cables: from every output of every device on the desk, over the back edge, bundled along the floor, up into the console.
+// Real-looking: rubber jacket with a little sheen, chrome plugs with strain-relief boots, sag where they hang, velcro ties.
 const cables = new THREE.Group(); scene.add(cables);
+const CR = 9.5;                                                   // cable radius
 const cableMats = {};
-const cableMat = c => cableMats[c] ||= std({ color: new THREE.Color(c), roughness: 0.55 });
+const cableMat = c => cableMats[c] ||= new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.55 });
+const plugParts = {
+  chrome: std({ color: 0xd4d7db, metalness: 0.85, roughness: 0.26 }),
+  rubber: std({ color: 0x151516, roughness: 0.75 }),
+  velcro: std({ color: 0x18191b, roughness: 1 }),
+  nut: new THREE.CylinderGeometry(15, 15, 8, 6),
+  barrel: new THREE.CylinderGeometry(12.5, 12.5, 58, 20),
+  knurl: new THREE.CylinderGeometry(13.4, 13.4, 22, 20),
+  boot: new THREE.CylinderGeometry(CR + 1.5, 11.5, 70, 16),
+  band: new THREE.CylinderGeometry(12.2, 12.2, 8, 16),
+  xlr: new THREE.CylinderGeometry(17, 17, 72, 20),
+  xlrBoot: new THREE.CylinderGeometry(CR + 2.5, 14, 64, 16),
+};
+const PLUG_L = 140;                                               // socket face to where the bare cable starts
+const UPY = new THREE.Vector3(0, 1, 0);
+function plug(at, dir, color, xlr) {                             // dir: pointing out of the socket, along the cable
+  const g = new THREE.Group(), P = plugParts, add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; g.add(m); return m; };
+  add(P.nut, P.chrome, 4);
+  if (xlr) { add(P.xlr, std({ color: 0x2a2b2e, metalness: 0.6, roughness: 0.35 }), 44); add(P.band, cableMat(color), 82); add(P.xlrBoot, P.rubber, 112); }
+  else { add(P.barrel, P.chrome, 37); add(P.knurl, P.rubber, 30); add(P.band, cableMat(color), 70); add(P.boot, P.rubber, 106); }
+  g.position.copy(at); g.quaternion.setFromUnitVectors(UPY, dir.clone().normalize());
+  g.userData.shared = true;
+  cables.add(g);
+}
+// a cable from socket A to socket B (both with the direction pointing out of the socket), through the given route
+function cable(A, dA, B, dB, route, color, opt = {}) {
+  dA = dA.clone().normalize(); dB = dB.clone().normalize();
+  const pts = [A.clone().addScaledVector(dA, PLUG_L), A.clone().addScaledVector(dA, PLUG_L + 70), ...route, B.clone().addScaledVector(dB, PLUG_L + 70), B.clone().addScaledVector(dB, PLUG_L)];
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const n = Math.min(900, Math.max(60, Math.round(curve.getLength() / 14)));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, n, opt.r || CR, 10, false), cableMat(color));
+  tube.receiveShadow = true; tube.castShadow = !!opt.shadow;
+  cables.add(tube);
+  plug(A, dA, color, opt.xlr); plug(B, dB, color, opt.xlr);
+}
+// draping over a table edge and hanging down to the floor (J-shape), x/z given as world points top and floor
+function drape(top, edgeOut, floor) {                            // top: point on the table edge; edgeOut: horizontal unit vector away from the table
+  const h = top.y, o = edgeOut;
+  return [
+    top.clone().addScaledVector(o, CR + 6).add(new THREE.Vector3(0, -CR - 10, 0)),
+    top.clone().addScaledVector(o, CR + 30).setY(h * 0.62),
+    top.clone().addScaledVector(o, CR + 55).setY(h * 0.26),
+    top.clone().lerp(floor, 0.62).setY(CR + 22),
+    floor.clone().setY(CR),
+  ];
+}
+// a polyline on the floor, sampled every `step` with an offset to the side (for bundles) and a gentle bulge between ties
+function floorRun(C, s0, s1, side, lift, phase, tieEvery) {
+  const segs = []; let L = 0;
+  for (let i = 0; i < C.length - 1; i++) { const l = C[i].distanceTo(C[i + 1]); segs.push([C[i], C[i + 1], L, l]); L += l; }
+  const at = s => {
+    for (const [a, b, s0_, l] of segs) if (s <= s0_ + l || b === C[C.length - 1]) {
+      const t = Math.max(0, Math.min(1, (s - s0_) / l)), p = a.clone().lerp(b, t), d = b.clone().sub(a).normalize();
+      return { p, n: new THREE.Vector3(-d.z, 0, d.x) };
+    }
+  };
+  const out = [];
+  for (let s = s0; ; s = Math.min(s1, s + 180)) {
+    const { p, n } = at(s), bulge = tieEvery ? Math.abs(Math.sin(Math.PI * s / tieEvery)) : 1;
+    p.addScaledVector(n, side + Math.sign(side || 1) * bulge * 4 + Math.sin(s * 0.004 + phase) * 3 * bulge).setY(lift);
+    out.push(p);
+    if (s >= s1) break;
+  }
+  return { pts: out, at, L };
+}
+const projS = (C, q) => {                                         // arc length of the point on polyline C closest to q
+  let best = Infinity, bs = 0, L = 0;
+  for (let i = 0; i < C.length - 1; i++) {
+    const a = C[i], b = C[i + 1], ab = b.clone().sub(a), l = ab.length(), t = Math.max(0, Math.min(1, q.clone().sub(a).dot(ab) / (l * l)));
+    const d = a.clone().addScaledVector(ab, t).distanceToSquared(q);
+    if (d < best) { best = d; bs = L + t * l; }
+    L += l;
+  }
+  return bs;
+};
+function velcroTie(p, dir, w, h) {
+  const sh = new THREE.Shape(), r = 8, rr = (sh_, x, y, W, H, R) => { sh_.moveTo(x + R, y); sh_.lineTo(x + W - R, y); sh_.quadraticCurveTo(x + W, y, x + W, y + R); sh_.lineTo(x + W, y + H - R); sh_.quadraticCurveTo(x + W, y + H, x + W - R, y + H); sh_.lineTo(x + R, y + H); sh_.quadraticCurveTo(x, y + H, x, y + H - R); sh_.lineTo(x, y + R); sh_.quadraticCurveTo(x, y, x + R, y); };
+  rr(sh, -w / 2 - 5, 0, w + 10, h + 6, r);
+  const hole = new THREE.Path(); rr(hole, -w / 2 - 1, 1, w + 2, h + 1, r - 3); sh.holes.push(hole);
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 26, bevelEnabled: false, curveSegments: 4 }), plugParts.velcro);
+  m.position.copy(p).setY(-1); m.rotation.y = Math.atan2(dir.x, dir.z); m.translateZ(-13);
+  cables.add(m);
+}
 function rebuildCables() {
-  for (const c of [...cables.children]) { c.geometry.dispose(); cables.remove(c); }
+  for (const c of [...cables.children]) { if (!c.userData.shared) c.geometry.dispose(); cables.remove(c); }
   if (!MIX.g) return;
   const back = -DESK.d / 2, mx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-  let lane = 0;
+  const dq = deskG.getWorldQuaternion(new THREE.Quaternion());
+  const dOut = new THREE.Vector3(0, 0, -1).applyQuaternion(dq);   // away from the device desk, behind it
+  const mixOut = new THREE.Vector3(0, 0, -1);
+  // the floor route of the bundle: behind the device desk, round the corner, behind the console desk
+  const BZ = back - 95;
+  const C = [dw(-DESK.w / 2 + 100, 0, back - 230), dw(DESK.w / 2 - 60, 0, back - 230), new THREE.Vector3(-MIXW / 2 - 160, 0, BZ - 40), new THREE.Vector3(-MIXW / 2 + 120, 0, BZ), new THREE.Vector3(MIXW / 2, 0, BZ)];
+  // collect every machine output
+  const outs = [];
   for (const m of S.machines) {
     const g = m.g; if (!g) continue;
     mx.compose(g.target, q.setFromEuler(new THREE.Euler(g.rotX, 0, 0)), one);
-    S.mixer.channelsOf(m.type).forEach((ch, k, all) => {
-      const off = (k - (all.length - 1) / 2) * 34, ln = lane++;
-      const jack = new THREE.Vector3(g.w / 2 - 90 - k * 46, g.h / 2, -g.T / 2).applyMatrix4(mx);   // sockets on the back edge, right side
-      const jx = MIX.jx[ch.i], fz = back - 90 - ln * 14;
-      const pts = [
-        dw(jack.x, jack.y, jack.z), dw(jack.x, jack.y - 20, jack.z - 110),
-        dw(jack.x + off, DESK.y + 10, back - 50), dw(jack.x + off, DESK.y - 160, back - 120),
-        dw(jack.x + off, 14, back - 170 - ln * 10), dw(DESK.w / 2 - 200, 14, back - 170 - ln * 10),
-        new THREE.Vector3(-MIXW / 2 - 200 + ln * 6, 14, fz), new THREE.Vector3(jx + off * 0.3, 14, fz),
-        new THREE.Vector3(jx + off * 0.3, DESK.y - 160, back - 60), new THREE.Vector3(jx, DESK.y + 20, back + 60),
-        new THREE.Vector3(jx, DESK.y + 22, MIX.g.jackZ - 140), new THREE.Vector3(jx, DESK.y + 120, MIX.g.jackZ - 30),
-        new THREE.Vector3(jx, DESK.y + 130, MIX.g.jackZ),
-      ];
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 220, 9, 6, false), cableMat(S.mixer.stemColor[ch.stem]));
-      tube.receiveShadow = true;
-      cables.add(tube);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q).applyQuaternion(dq);   // out of the panel's top edge
+    S.mixer.channelsOf(m.type).forEach((ch, k) => {
+      const loc = new THREE.Vector3(g.w / 2 - 90 - k * 46, g.h / 2 + 2, -g.T / 2).applyMatrix4(mx);
+      outs.push({ ch, loc, A: deskG.localToWorld(loc.clone()), up, k });
     });
   }
+  // slots in the bundle: two layers, ordered by where they leave it
+  const byLeave = [...outs].sort((a, b) => MIX.jx[a.ch.i] - MIX.jx[b.ch.i]);
+  const cols = Math.ceil(byLeave.length / 2), D = CR * 2.05;
+  byLeave.forEach((o, j) => { o.side = ((j >> 1) - (cols - 1) / 2) * D + (j & 1) * D * 0.5; o.lift = (j & 1) ? CR * 2.7 : CR; });
+  let sJoinMax = 0, sLeaveMin = Infinity, Ltot = 0;
+  for (let i = 0; i < C.length - 1; i++) Ltot += C[i].distanceTo(C[i + 1]);
+  outs.forEach((o, n) => {
+    const { loc, A, up, ch } = o, jx = MIX.jx[ch.i], col = S.mixer.stemColor[ch.stem];
+    // down the back of the machine onto the riser, over its back edge and down to the floor
+    const sx = loc.x + (o.k - 1.5) * 30, riserY = DESK.y + RISER.h;
+    const onRiser = dw(sx, riserY + CR, RISER.z0 + 60), edge = dw(sx, riserY, RISER.z0 - 20 + 0);
+    const drop = drape(edge, dOut, dw(sx + 40, 0, back - 170));
+    const touch = drop[drop.length - 1];
+    const sJoin = projS(C, touch) + 120, sLeave = projS(C, new THREE.Vector3(jx, 0, BZ)) - 160;
+    sJoinMax = Math.max(sJoinMax, sJoin); sLeaveMin = Math.min(sLeaveMin, sLeave);
+    const run = floorRun(C, sJoin, sLeave, o.side, o.lift, n * 1.7, 700).pts;
+    const top = new THREE.Vector3(jx, DESK.y, back);
+    // up from the floor, over the console desk's back edge, along the top into the meter bridge
+    const rise = drape(top, mixOut, new THREE.Vector3(jx + (o.side * 0.3), 0, BZ + o.side * 0.2)).reverse();
+    const mid = A.clone().lerp(onRiser, 0.5); mid.y = Math.max(onRiser.y, A.y) - 40;
+    const B = new THREE.Vector3(jx, DESK.y + 130, MIX.g.jackZ);
+    cable(A, up, B, mixOut, [mid, onRiser, ...drop, ...run, ...rise, new THREE.Vector3(jx, DESK.y + CR, back + 50), new THREE.Vector3(jx, DESK.y + CR, MIX.g.jackZ - 330)], col);
+  });
+  // velcro ties along the stretch where all cables run together
+  if (outs.length > 1) {
+    const w = cols * D + D * 0.5, h = CR * 3.8;
+    const f = floorRun(C, 0, Ltot, 0, 0, 0, 0);
+    for (let s = Math.ceil((sJoinMax + 150) / 700) * 700; s < sLeaveMin - 100; s += 700) {
+      const a = f.at(s), d = new THREE.Vector3(a.n.z, 0, -a.n.x);
+      velcroTie(a.p, d, w, h);
+    }
+  }
+  // main outs to the tape machine (red/white) and to the two monitors (XLR)
+  const bx = MIX.g.bw / 2;
+  if (TAPE.g) {
+    TAPE.g.group.updateMatrixWorld(true);
+    const tq = TAPE.g.group.getWorldQuaternion(new THREE.Quaternion()), tOut = new THREE.Vector3(0, 1, 0).applyQuaternion(tq);   // out of the top edge of the case
+    const tBack = new THREE.Vector3(0, 0, -1).applyQuaternion(tapeG.quaternion);
+    [[0xd8262b, -1], [0xf2f2ee, 1]].forEach(([col, s], i) => {
+      const A = new THREE.Vector3(bx - 150 + s * 40, DESK.y + 80, MIX.g.jackZ);
+      const B = TAPE.g.group.localToWorld(new THREE.Vector3(-TAPE.g.w / 2 + 120 + s * 45, TAPE.g.h / 2 + 8, -TAPE.g.T * 0.55));
+      const tx = -TDESK.w / 2 + 260 + s * 28;
+      const edge = tw(tx, DESK.y, back), floorT = tw(tx - 90, 0, back - 170);
+      const fl = [new THREE.Vector3(bx - 150 + s * 40, CR, BZ + s * 22), new THREE.Vector3(MIXW / 2 + 200, CR, BZ + s * 22 + 30), tw(-TDESK.w / 2 - 150, CR, back - 200 + s * 22), floorT.setY(CR)];
+      const onTop = tw(tx, DESK.y + CR, back + 70);
+      cable(A, mixOut, B, tOut, [
+        new THREE.Vector3(A.x, DESK.y + CR, MIX.g.jackZ - 280), new THREE.Vector3(A.x, DESK.y + CR, back + 50),
+        ...drape(new THREE.Vector3(A.x, DESK.y, back), mixOut, fl[0]).slice(0, -1), ...fl,
+        ...drape(edge, tBack, floorT).reverse().slice(1), onTop,
+      ], col);
+    });
+  }
+  MONS.forEach((mg, i) => {
+    mg.updateMatrixWorld(true);
+    const sgn = i ? 1 : -1, mq = mg.getWorldQuaternion(new THREE.Quaternion()), mOut = new THREE.Vector3(0, 0, -1).applyQuaternion(mq);
+    const A = new THREE.Vector3(sgn * (bx - 60), DESK.y + 190, MIX.g.jackZ);
+    const B = mg.localToWorld(new THREE.Vector3(-sgn * 90, 150, -222));
+    const lay = B.clone().addScaledVector(mOut, PLUG_L + 150).setY(DESK.y + CR);
+    cable(A, mixOut, B, mOut, [
+      new THREE.Vector3(A.x, DESK.y + CR, MIX.g.jackZ - 300),
+      new THREE.Vector3((A.x + lay.x) / 2, DESK.y + CR, (MIX.g.jackZ - 300 + lay.z) / 2 - 40),
+      lay,
+    ], 0x1c1c1e, { xlr: true, r: 11 });
+  });
   gl.shadowMap.needsUpdate = true; dirty = true;
 }
 // camera pose that looks straight down onto a machine's panel and fits it on screen
@@ -1045,6 +1221,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyM') focusOn(MIX);
   else if (e.code === 'KeyT') focusOn(TAPE);
   else if (e.code === 'KeyC') toggleSit();
+  else if (e.code === 'KeyH') toggleHands();
   else if (view.focus && (e.key === '+' || e.key === '=')) zoomAnimated(view.zoom * 1.5);
   else if (view.focus && (e.key === '-' || e.key === '_')) zoomAnimated(view.zoom / 1.5);
 });
@@ -1090,6 +1267,7 @@ function loop(now) {
       dirty = true; gl.shadowMap.needsUpdate = true;
     }
   }
+  if (hands.update(now, dt, handState)) dirty = true;
   if (dirty) {
     cullPanels();
     let q0 = null;
@@ -1104,6 +1282,16 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
+const handState = {
+  get modal() { return document.body.classList.contains('modal'); },
+  get gesture() { return S.gesture; },
+  get smoking() { return smoking; },
+  get anim() { return !!view.anim; },
+  get focus() { return view.focus; },
+  get zoom() { return view.zoom; },
+  get hover() { return hover; },
+  panelOf: m => m?.g?.hole || null,
+};
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 function cullPanels() {
   camera.updateMatrixWorld();
@@ -1184,6 +1372,12 @@ function updateZoomLabel() {
 }
 $('#toShelf').onclick = () => { if (view.seat) view.seat = null; goShelf(); };
 $('#sit').onclick = toggleSit;
+function toggleHands(v = !hands.enabled, quiet) {
+  hands.enabled = v; dirty = true;
+  const b = $('#handsBtn'); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v);
+  if (!quiet) { toast(v ? 'Hände an' : 'Hände aus'); S.saveSoon(); }
+}
+$('#handsBtn').onclick = () => toggleHands();
 
 
 let toastT;
@@ -1230,7 +1424,7 @@ $('#reset').onclick = async () => {
   S.machines.length = 0;
   S.mixer.reset();
   setupMachines();
-  bongState.desk = 'classic'; bongState.shelf = ['beaker', 'bubble', 'bamboo', 'acryl', 'double']; placeBongs(true);
+  bongState.desk = BONG_DEFAULT.desk; bongState.shelf = [...BONG_DEFAULT.shelf]; placeBongs(true);
   S.setBpm(125); goHome();
   toast('Studio auf Werkseinstellung zurückgesetzt');
 };
@@ -1247,11 +1441,13 @@ mountTape();
 setupMachines(saved?.machines);
 { // restore the bong arrangement if it is a valid permutation
   const b = saved?.bongs, all = b && [b.desk, ...(b.shelf || [])];
-  if (all && all.length === BONG_TYPES.length && BONG_TYPES.every(t => all.includes(t))) { bongState.desk = b.desk; bongState.shelf = [...b.shelf]; }
+  // older saves know fewer bongs: keep their order and put the new ones at the end of the shelf
+  if (all && new Set(all).size === all.length && all.every(t => BONGS[t])) { bongState.desk = b.desk; bongState.shelf = [...b.shelf, ...BONG_TYPES.filter(t => !all.includes(t))]; }
 }
 placeBongs(false);
+toggleHands(saved?.hands !== false, true);
 resize();
 updateHud();
 gl.shadowMap.needsUpdate = true;
 requestAnimationFrame(loop);
-window.__studio3d = { MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
+window.__studio3d = { hands, holdSmoke: t => { holdSmoke = t; }, smokingNow: () => smoking && { t: performance.now() - smoking.t0, done: !!smoking.done }, MIX, TAPE, deskG, bongs, bongState, smoke, swapBong, high, focusOn, goHome, goShelf, sit, standUp, seats, camera, view, peek: (x, y, z, tx, ty, tz) => { view.focus = null; view.anim = null; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); dirty = true; }, look: (y, p, x, z) => { view.focus = null; view.anim = null; view.yaw = y; view.pitch = p; if (x != null) camera.position.set(x, EYE, z); applyLook(); updateHud(); } };
